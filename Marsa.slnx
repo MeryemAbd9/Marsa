@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Marsa.IsMantigi/Marsa.IsMantigi.csproj" />
+  <Project Path="Marsa.VeriErisim/Marsa.VeriErisim.csproj" />
+</Solution>
