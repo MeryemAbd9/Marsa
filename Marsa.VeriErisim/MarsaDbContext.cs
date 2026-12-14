@@ -48,6 +48,9 @@ public class MarsaDbContext : DbContext
         modelBuilder.Entity<OdemeTalebi>().HasIndex(o => o.TalepNo).IsUnique();
         modelBuilder.Entity<Makbuz>().HasIndex(m => m.MakbuzNo).IsUnique();
 
+        // Başlangıç verileri (rıhtımlar, ayarlar, tarifeler)
+        BaslangicVerisi.Ekle(modelBuilder);
+
         // Bir kayıt silinince, ona bağlı kayıtlar otomatik silinmesin
         foreach (var iliski in modelBuilder.Model.GetEntityTypes().SelectMany(t => t.GetForeignKeys()))
         {

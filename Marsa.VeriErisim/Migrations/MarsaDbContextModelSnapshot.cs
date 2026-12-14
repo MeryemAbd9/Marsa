@@ -123,6 +123,71 @@ namespace Marsa.VeriErisim.Migrations
                         .IsUnique();
 
                     b.ToTable("Ayarlar");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Aciklama = "Rıhtım ücreti: ton başına günlük USD",
+                            Anahtar = "RihtimTonBasinaUcret",
+                            Deger = 0.06m
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Aciklama = "Boşaltma bittikten sonra ücretsiz süre (saat)",
+                            Anahtar = "BosaltmaSonrasiMuhletSaat",
+                            Deger = 3m
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Aciklama = "Gecikme 5 güne kadar: çarpan",
+                            Anahtar = "MuzaafCarpani",
+                            Deger = 2m
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Aciklama = "Gecikme 5 günü geçerse: tüm günler için çarpan",
+                            Anahtar = "TripleCarpani",
+                            Deger = 3m
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Aciklama = "Triple başlaması için gecikme gün eşiği",
+                            Anahtar = "TripleGunEsigi",
+                            Deger = 5m
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Aciklama = "Araç bu sürede çıkarsa ardiye alınmaz (gün)",
+                            Anahtar = "MuafiyetGunu",
+                            Deger = 10m
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Aciklama = "Araç 10 günü geçerse muafiyet bu güne düşer",
+                            Anahtar = "CezaliMuafiyetGunu",
+                            Deger = 5m
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Aciklama = "Toplam ücret araç değerinin bu oranını geçemez",
+                            Anahtar = "DegerTavanOrani",
+                            Deger = 0.5m
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Aciklama = "Bu günden sonra araç limana devredilir",
+                            Anahtar = "AzamiSahaGunu",
+                            Deger = 180m
+                        });
                 });
 
             modelBuilder.Entity("Marsa.VeriErisim.Varliklar.Gemi", b =>
@@ -354,6 +419,18 @@ namespace Marsa.VeriErisim.Migrations
                         .IsUnique();
 
                     b.ToTable("Rihtimlar");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Numara = 9
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Numara = 14
+                        });
                 });
 
             modelBuilder.Entity("Marsa.VeriErisim.Varliklar.Tarife", b =>
@@ -391,6 +468,77 @@ namespace Marsa.VeriErisim.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Tarifeler");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            BirimFiyatUsd = 75m,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            MaxAgirlikTon = 2m,
+                            MinAgirlikTon = 0m,
+                            UcretTuru = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            BirimFiyatUsd = 125m,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            MaxAgirlikTon = 10m,
+                            MinAgirlikTon = 2m,
+                            UcretTuru = 1
+                        },
+                        new
+                        {
+                            Id = 3,
+                            BirimFiyatUsd = 187.5m,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            MinAgirlikTon = 10m,
+                            UcretTuru = 1
+                        },
+                        new
+                        {
+                            Id = 4,
+                            BirimFiyatUsd = 42.7m,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            MaxAgirlikTon = 2m,
+                            MinAgirlikTon = 0m,
+                            UcretTuru = 2
+                        },
+                        new
+                        {
+                            Id = 5,
+                            BirimFiyatUsd = 112.5m,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            MaxAgirlikTon = 10m,
+                            MinAgirlikTon = 2m,
+                            UcretTuru = 2
+                        },
+                        new
+                        {
+                            Id = 6,
+                            BirimFiyatUsd = 237.5m,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            MinAgirlikTon = 10m,
+                            UcretTuru = 2
+                        },
+                        new
+                        {
+                            Id = 7,
+                            BaslangicGunu = 1,
+                            BirimFiyatUsd = 2.76m,
+                            BitisGunu = 30,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            UcretTuru = 3
+                        },
+                        new
+                        {
+                            Id = 8,
+                            BaslangicGunu = 31,
+                            BirimFiyatUsd = 3.5m,
+                            GecerlilikBaslangici = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            UcretTuru = 3
+                        });
                 });
 
             modelBuilder.Entity("Marsa.VeriErisim.Varliklar.Tuccar", b =>
