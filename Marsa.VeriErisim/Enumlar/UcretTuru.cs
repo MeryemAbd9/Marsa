@@ -23,5 +23,10 @@ public enum UcretTuru
     /// <summary>
     /// Gemi için rıhtım ücreti (acente öder).
     /// </summary>
-    Rihtim = 4
+    Rihtim = 4,
+
+    /// <summary>
+    /// Toplam, araç değerinin yarısını geçerse uygulanan indirim (eksi tutar).
+    /// </summary>
+    TavanIndirimi = 5
 }
