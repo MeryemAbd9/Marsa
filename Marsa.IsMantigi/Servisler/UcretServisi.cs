@@ -1,0 +1,64 @@
+﻿using Marsa.IsMantigi.Hesaplama;
+using Marsa.VeriErisim.Depolar;
+using Marsa.VeriErisim.Varliklar;
+
+namespace Marsa.IsMantigi.Servisler;
+
+/// <summary>
+/// Veritabanından bilgileri alıp ücret hesaplayıcılarını çalıştırır.
+/// </summary>
+public class UcretServisi
+{
+    private readonly AracRepository _araclar;
+    private readonly IRepository<Gemi> _gemiler;
+    private readonly IRepository<Tarife> _tarifeler;
+    private readonly AyarServisi _ayarServisi;
+
+    public UcretServisi(AracRepository araclar, IRepository<Gemi> gemiler, IRepository<Tarife> tarifeler, AyarServisi ayarServisi)
+    {
+        _araclar = araclar;
+        _gemiler = gemiler;
+        _tarifeler = tarifeler;
+        _ayarServisi = ayarServisi;
+    }
+
+    public AracUcretiSonucu AracUcretiHesapla(string sasiNo, DateTime? cikisZamani = null)
+    {
+        Arac? arac = _araclar.SasiNoIleBul(sasiNo);
+
+        if (arac == null)
+        {
+            throw new InvalidOperationException($"'{sasiNo}' şasi numaralı araç bulunamadı.");
+        }
+
+        DateTime cikis = cikisZamani ?? arac.SahaCikisZamani ?? DateTime.Now;
+
+        var gecerliTarifeler = _tarifeler.TumunuGetir()
+            .Where(t => t.GecerlilikBaslangici <= cikis)
+            .OrderByDescending(t => t.GecerlilikBaslangici);
+
+        var hesaplayici = new AracUcretiHesaplayici(_ayarServisi.AracAyarlari(), gecerliTarifeler);
+
+        return hesaplayici.Hesapla(arac.AgirlikTon, arac.BosaltmaYontemi, arac.DegerUsd, arac.SahaGirisZamani, cikis);
+    }
+
+    public RihtimUcretiSonucu RihtimUcretiHesapla(int gemiId, DateTime? ayrilisZamani = null)
+    {
+        Gemi? gemi = _gemiler.IdIleGetir(gemiId);
+
+        if (gemi == null)
+        {
+            throw new InvalidOperationException("Gemi bulunamadı.");
+        }
+        if (gemi.BosaltmaBitisZamani == null)
+        {
+            throw new InvalidOperationException("Geminin boşaltması henüz bitmedi.");
+        }
+
+        DateTime ayrilis = ayrilisZamani ?? gemi.AyrilisZamani ?? DateTime.Now;
+
+        var hesaplayici = new RihtimUcretiHesaplayici(_ayarServisi.RihtimAyarlari());
+
+        return hesaplayici.Hesapla(gemi.BosAgirlikTon, gemi.YanasmaZamani, gemi.BosaltmaBitisZamani.Value, ayrilis);
+    }
+}
