@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Marsa.IsMantigi\Marsa.IsMantigi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="Gorseller\giris_arkaplan.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

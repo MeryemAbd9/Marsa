@@ -1,0 +1,52 @@
+﻿using Marsa.IsMantigi.Servisler;
+using Marsa.VeriErisim;
+using Marsa.VeriErisim.Depolar;
+using Marsa.VeriErisim.Varliklar;
+using Microsoft.EntityFrameworkCore;
+using System.Formats.Tar;
+
+namespace Marsa.IsMantigi;
+
+/// <summary>
+/// Uygulama açılırken veritabanı bağlantısını ve tüm servisleri bir kere hazırlar.
+/// Arayüz sadece bu sınıfla konuşur; veritabanına doğrudan erişmez.
+/// </summary>
+public class ServisKurulumu
+{
+    public AyarServisi AyarServisi { get; }
+    public UcretServisi UcretServisi { get; }
+    public OdemeTalebiServisi OdemeTalebiServisi { get; }
+    public MakbuzServisi MakbuzServisi { get; }
+    public AracServisi AracServisi { get; }
+    public GemiServisi GemiServisi { get; }
+    public TanimServisi TanimServisi { get; }
+    public KullaniciServisi KullaniciServisi { get; }
+    public GirisServisi GirisServisi { get; }
+
+    public ServisKurulumu()
+    {
+        string baglanti = Environment.GetEnvironmentVariable("MARSA_BAGLANTI")
+            ?? throw new InvalidOperationException("MARSA_BAGLANTI ortam değişkeni bulunamadı.");
+
+        var secenekler = new DbContextOptionsBuilder<MarsaDbContext>()
+            .UseSqlServer(baglanti)
+            .Options;
+
+        var db = new MarsaDbContext(secenekler);
+
+        var araclar = new AracRepository(db);
+        var talepler = new OdemeTalebiRepository(db);
+        var gemiler = new Repository<Gemi>(db);
+        var kullanicilar = new Repository<Kullanici>(db);
+
+        AyarServisi = new AyarServisi(new Repository<Ayar>(db));
+        UcretServisi = new UcretServisi(araclar, gemiler, new Repository<Tarife>(db), AyarServisi);
+        OdemeTalebiServisi = new OdemeTalebiServisi(talepler, araclar, gemiler, UcretServisi);
+        MakbuzServisi = new MakbuzServisi(new Repository<Makbuz>(db), talepler);
+        AracServisi = new AracServisi(araclar, AyarServisi);
+        GemiServisi = new GemiServisi(gemiler);
+        TanimServisi = new TanimServisi(new Repository<Tuccar>(db), new Repository<Acente>(db));
+        KullaniciServisi = new KullaniciServisi(kullanicilar);
+        GirisServisi = new GirisServisi(kullanicilar);
+    }
+}

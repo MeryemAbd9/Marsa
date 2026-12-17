@@ -1,10 +1,10 @@
 namespace Marsa.Arayuz;
 
-public partial class Form1 : Form
+public partial class GirisFormu : Form
 {
     private readonly Image _arkaplan;
 
-    public Form1()
+    public GirisFormu()
     {
         InitializeComponent();
 

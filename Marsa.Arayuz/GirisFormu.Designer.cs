@@ -1,6 +1,6 @@
 ﻿namespace Marsa.Arayuz
 {
-    partial class Form1
+    partial class GirisFormu
     {
         /// <summary>
         ///  Required designer variable.
