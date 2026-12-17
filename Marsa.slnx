@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="Marsa.Arayuz/Marsa.Arayuz.csproj" Id="1da62623-80c3-4c68-99f4-ab650214e93c" />
   <Project Path="Marsa.IsMantigi/Marsa.IsMantigi.csproj" />
   <Project Path="Marsa.Testler/Marsa.Testler.csproj" Id="764e280a-3c2e-4bbd-86e9-56bf37c884e8" />
   <Project Path="Marsa.VeriErisim/Marsa.VeriErisim.csproj" />
