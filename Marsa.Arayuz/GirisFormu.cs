@@ -1,4 +1,5 @@
 using Marsa.Arayuz.Kontroller;
+using Marsa.IsMantigi;
 
 namespace Marsa.Arayuz;
 
@@ -7,6 +8,7 @@ namespace Marsa.Arayuz;
 /// </summary>
 public partial class GirisFormu : Form
 {
+    private readonly ServisKurulumu _servisler;
     private readonly Image _arkaplan;
 
     private YuvarlakPanel _kart = null!;
@@ -17,9 +19,10 @@ public partial class GirisFormu : Form
     private static readonly Color Lacivert = Color.FromArgb(14, 36, 64);
     private static readonly Color Gri = Color.FromArgb(92, 110, 132);
 
-    public GirisFormu()
+    public GirisFormu(ServisKurulumu servisler)
     {
         InitializeComponent();
+        _servisler = servisler;
 
         Text = "Marsa — Giriş";
         WindowState = FormWindowState.Maximized;
@@ -199,8 +202,17 @@ public partial class GirisFormu : Form
             return;
         }
 
-        // Gerçek giriş bir sonraki adımda bağlanacak
-        _lblHata.Text = "Giriş henüz bağlanmadı (sonraki adım).";
+        try
+        {
+            var kullanici = _servisler.GirisServisi.GirisYap(_txtKullaniciAdi.Text, _txtSifre.Text);
+
+            MessageBox.Show($"Hoş geldiniz, {kullanici.AdSoyad}!\nRol: {kullanici.Rol}", "Marsa",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            _lblHata.Text = ex.Message;
+        }
     }
 
     private Label YeniEtiket(string metin, float boyut, FontStyle stil, Color renk, Point konum)
@@ -247,6 +259,7 @@ public partial class GirisFormu : Form
         _kart.Left = ClientSize.Width - _kart.Width - S(70);
         _kart.Top = Math.Max(S(10), (ClientSize.Height - _kart.Height) / 2);
     }
+
     // Arka planı ekranı kaplayacak şekilde, oranı bozmadan çizer (sol taraf sabit)
     protected override void OnPaintBackground(PaintEventArgs e)
     {
@@ -265,7 +278,5 @@ public partial class GirisFormu : Form
         base.OnResize(e);
         KartiKonumlandir();
         Invalidate();
-    } 
+    }
 }
-
-    
