@@ -69,7 +69,7 @@ public partial class GirisFormu : Form
 
         // Kullanıcı adı
         _kart.Controls.Add(YeniEtiket("Kullanıcı adı", 10.5f, FontStyle.Bold, Lacivert, new Point(S(30), S(220))));
-        _txtKullaniciAdi = GirisAlaniEkle(S(248), "\uE77B", "Kullanıcı adınızı girin", sifreMi: false);
+        _txtKullaniciAdi = GirisAlaniEkle(S(248), "\uE77B", "Kullanıcı adınız (örn. ahmet.y)", sifreMi: false);
 
         // Şifre
         _kart.Controls.Add(YeniEtiket("Şifre", 10.5f, FontStyle.Bold, Lacivert, new Point(S(30), S(316))));
