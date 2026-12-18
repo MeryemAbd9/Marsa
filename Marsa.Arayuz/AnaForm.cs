@@ -23,6 +23,8 @@ public class AnaForm : Form
     private Panel _anaSayfa = null!;
     private TableLayoutPanel _hazirlananSayfa = null!;
     private TableLayoutPanel _kartAlani = null!;
+    private LimanDetayKarti _limanDetayKarti = null!;
+    private LimanDurumKarti _limanDurumKarti = null!;
 
     /// <summary>
     /// "Çıkış yap" ile kapandıysa true, pencere X ile kapatıldıysa false.
@@ -77,31 +79,50 @@ public class AnaForm : Form
         _hazirlananSayfa.Controls.Add(lblBilgi, 0, 1);
     }
 
-    // Ana sayfa: üstte karşılama banner'ı, altında istatistik kartları
+    // Ana sayfa: üstte karşılama banner'ı, ortada istatistik kartları ve liman detayları, altta liman durumu
     private void AnaSayfayiOlustur()
     {
         _anaSayfa = new Panel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(S(16), S(16), 0, 0)
+            Padding = new Padding(S(16), S(16), 0, 0),
+            AutoScroll = true
         };
         Controls.Add(_anaSayfa);
 
-        // Kartlar ilk iki sütunda 2x2 durur; üçüncü sütun liman detayları kartı için ayrıldı
-        _kartAlani = new TableLayoutPanel
+        // Alt alan kalan yüksekliği alır. Son iki sütun "Son işlemler" tablosu için ayrıldı
+        TableLayoutPanel altAlan = UcSutunluAlan();
+        altAlan.Dock = DockStyle.Fill;
+        altAlan.RowCount = 1;
+        altAlan.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _anaSayfa.Controls.Add(altAlan);
+
+        _limanDurumKarti = new LimanDurumKarti
         {
-            Dock = DockStyle.Top,
-            Height = S(272),
-            ColumnCount = 3,
-            RowCount = 2
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, S(16), S(16)),
+            KoseYaricapi = S(16)
         };
-        for (int i = 0; i < 3; i++)
-        {
-            _kartAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
-        }
+        altAlan.Controls.Add(_limanDurumKarti, 0, 0);
+
+        // İstatistik kartları ilk iki sütunda 2x2 durur, liman detayları üçüncü sütunu kaplar
+        _kartAlani = UcSutunluAlan();
+        _kartAlani.Dock = DockStyle.Top;
+        _kartAlani.Height = S(272);
+        _kartAlani.RowCount = 2;
         _kartAlani.RowStyles.Add(new RowStyle(SizeType.Absolute, S(136)));
         _kartAlani.RowStyles.Add(new RowStyle(SizeType.Absolute, S(136)));
         _anaSayfa.Controls.Add(_kartAlani);
+
+        _limanDetayKarti = new LimanDetayKarti(
+            Path.Combine(AppContext.BaseDirectory, "Gorseller", "liman_gemi.png"), GirisFormu.IkonFontu(14f))
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 0, S(16)),
+            KoseYaricapi = S(16)
+        };
+        _kartAlani.Controls.Add(_limanDetayKarti, 2, 0);
+        _kartAlani.SetRowSpan(_limanDetayKarti, 2);
 
         _lblHata = YeniEtiket("", 10.5f, FontStyle.Regular, Tema.Hata, ContentAlignment.MiddleLeft);
         _lblHata.Dock = DockStyle.Top;
@@ -121,18 +142,32 @@ public class AnaForm : Form
         });
     }
 
-    /// <summary>Kart sayılarını servisten yeniden okur ve kartları baştan kurar.</summary>
+    // Üstteki ve alttaki kartlar aynı hizada dursun diye iki alan da eşit üç sütunludur
+    private static TableLayoutPanel UcSutunluAlan()
+    {
+        var alan = new TableLayoutPanel { ColumnCount = 3 };
+        for (int i = 0; i < 3; i++)
+        {
+            alan.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+        }
+        return alan;
+    }
+
+    /// <summary>Ana sayfadaki bütün bilgileri servisten yeniden okur.</summary>
     private void KartlariYenile()
     {
-        foreach (Control eskiKart in _kartAlani.Controls.Cast<Control>().ToArray())
+        foreach (IstatistikKarti eskiKart in _kartAlani.Controls.OfType<IstatistikKarti>().ToArray())
         {
             eskiKart.Dispose();
         }
         _lblHata.Visible = false;
 
+        LimanOzeti? limanOzeti = null;
         try
         {
             List<OzetBilgisi> ozetler = _servisler.OzetServisi.OzetGetir(_kullanici);
+            limanOzeti = _servisler.OzetServisi.LimanOzetiGetir(_kullanici);
+
             for (int i = 0; i < ozetler.Count; i++)
             {
                 _kartAlani.Controls.Add(YeniKart(ozetler[i]), i % 2, i / 2);
@@ -143,6 +178,24 @@ public class AnaForm : Form
             _lblHata.Text = "Sayılar yüklenemedi: " + ex.Message;
             _lblHata.Visible = true;
         }
+
+        LimanKartlariniGoster(limanOzeti);
+    }
+
+    // Özet yoksa (tüccar veya veri hatası) liman kartları gizlenir
+    private void LimanKartlariniGoster(LimanOzeti? ozet)
+    {
+        if (ozet != null)
+        {
+            _limanDetayKarti.Goster(ozet);
+            _limanDurumKarti.Goster(ozet);
+        }
+
+        _limanDetayKarti.Visible = ozet != null;
+        _limanDurumKarti.Visible = ozet != null;
+
+        // Pencere bu yükseklikten küçükse dikey kaydırma çubuğu çıkar
+        _anaSayfa.AutoScrollMinSize = ozet != null ? new Size(0, S(600)) : Size.Empty;
     }
 
     private IstatistikKarti YeniKart(OzetBilgisi ozet)

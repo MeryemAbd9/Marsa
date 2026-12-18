@@ -29,6 +29,9 @@ public static class Tema
     public static readonly Color KartYesil = ColorTranslator.FromHtml("#0A766B");
     public static readonly Color KartYesilVurgu = ColorTranslator.FromHtml("#2FF0C8");
 
+    // Radar ve boş rıhtım yazısı
+    public static readonly Color Radar = ColorTranslator.FromHtml("#3FD9B0");
+
     // Hata mesajı (koyu zeminde okunur kırmızı)
     public static readonly Color Hata = ColorTranslator.FromHtml("#FF8A8A");
 

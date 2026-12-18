@@ -21,6 +21,20 @@ public enum OzetTuru
 public record OzetBilgisi(OzetTuru Tur, string Baslik, decimal Deger);
 
 /// <summary>
+/// Bir rıhtımın numarası ve şu an dolu olup olmadığı.
+/// </summary>
+public record RihtimBilgisi(int Numara, bool DoluMu);
+
+/// <summary>
+/// Limanın genel durumu: rıhtımlar ve bu ay gelen gemi/araç sayısı.
+/// </summary>
+public record LimanOzeti(List<RihtimBilgisi> Rihtimlar, int BuAyGelenGemi, int BuAyGelenArac)
+{
+    public int ToplamRihtim => Rihtimlar.Count;
+    public int DoluRihtim => Rihtimlar.Count(r => r.DoluMu);
+}
+
+/// <summary>
 /// Ana sayfa kartlarının sayılarını hesaplar. Her rol sadece izinli olduğu kartları alır.
 /// </summary>
 public class OzetServisi
@@ -29,9 +43,12 @@ public class OzetServisi
     private readonly IRepository<Arac> _araclar;
     private readonly IRepository<OdemeTalebi> _talepler;
     private readonly IRepository<Makbuz> _makbuzlar;
+    private readonly IRepository<Rihtim> _rihtimlar;
 
-    public OzetServisi(IRepository<Gemi> gemiler, IRepository<Arac> araclar, IRepository<OdemeTalebi> talepler, IRepository<Makbuz> makbuzlar)
+    public OzetServisi(IRepository<Gemi> gemiler, IRepository<Arac> araclar, IRepository<OdemeTalebi> talepler,
+        IRepository<Makbuz> makbuzlar, IRepository<Rihtim> rihtimlar)
     {
+        _rihtimlar = rihtimlar;
         _gemiler = gemiler;
         _araclar = araclar;
         _talepler = talepler;
@@ -48,6 +65,37 @@ public class OzetServisi
 
         return IzinliKartlar(kullanici.Rol).Select(OzetHesapla).ToList();
     }
+
+    /// <summary>
+    /// Limanın genel durumunu verir. Tüccar sadece kendi kayıtlarını görebildiği için ona null döner.
+    /// </summary>
+    public LimanOzeti? LimanOzetiGetir(Kullanici kullanici)
+    {
+        if (!Enum.IsDefined(kullanici.Rol))
+        {
+            throw new ArgumentException("Kullanıcının rolü tanımlı değil.");
+        }
+
+        if (kullanici.Rol == KullaniciRolu.Tuccar)
+        {
+            return null;
+        }
+
+        List<Gemi> gemiler = _gemiler.TumunuGetir();
+
+        List<RihtimBilgisi> rihtimlar = _rihtimlar.TumunuGetir()
+            .OrderBy(r => r.Numara)
+            .Select(r => new RihtimBilgisi(r.Numara, gemiler.Any(g => g.RihtimId == r.Id && g.AyrilisZamani == null)))
+            .ToList();
+
+        return new LimanOzeti(
+            rihtimlar,
+            gemiler.Count(g => BuAyMi(g.YanasmaZamani)),
+            _araclar.TumunuGetir().Count(a => BuAyMi(a.SahaGirisZamani)));
+    }
+
+    private static bool BuAyMi(DateTime zaman) =>
+        zaman.Year == DateTime.Today.Year && zaman.Month == DateTime.Today.Month;
 
     private static OzetTuru[] IzinliKartlar(KullaniciRolu rol)
     {
