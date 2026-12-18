@@ -1,0 +1,94 @@
+# Marsa — Proje Bağlamı (yapay zeka asistanları için)
+
+Bu dosya, bu depoda çalışan her yapay zeka asistanının projeyi ve alınan kararları anlaması içindir. Kod yazmadan önce tamamını oku ve buradaki kurallara uy.
+
+## 1. Proje nedir?
+- **Ad:** Marsa (Arapça: مرسى) — Liman Araç Ücret Takip Sistemi.
+- **Ders:** Nesne Tabanlı Programlama dönem projesi (Fırat Üniversitesi). Bireysel proje.
+- **Konu:** Bir limanda Ro-Ro gemileriyle gelen araçların ücretlerini (boşaltma, garaj, ardiye) ve gemilerin rıhtım ücretini hesaplayan, ödeme talebi ve makbuz süreçlerini yöneten masaüstü uygulaması.
+- **Teslim tarihi:** 30 Aralık 2026.
+- **Öğrenci:** Meryem. C# öğreniyor. Kod yazarken onu da düşün: sade, okunur, açıklamalı.
+
+## 2. Ders kuralları (föyden)
+- C#, Visual Studio, **Windows Forms** masaüstü uygulaması. Mobil yok.
+- Arayüzde **DevExpress zorunlu** (föy: "Standart Windows Forms kontrolleri tek başına yeterli sayılmaz"). Deneme sürümünün lisans maddesi 1.4 konusu hocaya soruldu; cevap bekleniyor. Şimdilik ekranlar standart WinForms + görsellerle yapılıyor; DevExpress (GridControl, raporlar) sonradan az sayıda yere eklenecek. DevExpress SADECE `Marsa.Arayuz` katmanında olabilir.
+- Veritabanı: **SQL Server LocalDB** (Access yasak).
+- OOP: sınıflar, kapsülleme, kalıtım, arayüz (interface), çok biçimlilik, generic, try/catch. Katmanlı mimari.
+- GitHub: düzenli commit + README. **Bağlantı cümlesi, şifre, API anahtarı GitHub'a yüklenmez.**
+- Yapay zeka özelliği zorunlu (+10). Yapay zeka kullanımı raporda belirtilecek.
+
+## 3. Mimari (katmanlar) — ÇOK ÖNEMLİ
+```
+Marsa.Arayuz      → ekranlar (WinForms). SADECE Marsa.IsMantigi'ye referans verir.
+Marsa.IsMantigi   → iş mantığı: hesaplayıcılar, servisler, güvenlik. Marsa.VeriErisim'e referans verir.
+Marsa.VeriErisim  → EF Core, DbContext, varlıklar, enumlar, depolar (repository).
+Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
+```
+- Arayüz veritabanına **doğrudan erişmez**. Tüm servisleri `Marsa.IsMantigi/ServisKurulumu` hazırlar; ekranlar servisleri buradan alır.
+- `Marsa.Arayuz` projesine `Marsa.VeriErisim` referansı **eklenmez**.
+- Hedef çatı: **.NET 10**. EF Core paketleri **10.0.16** (11.x kullanma, .NET 10 ile uyumsuz).
+
+## 4. Adlandırma ve kod stili
+- Tüm sınıf, metot, değişken adları **Türkçe**, ama Türkçe özel karakter YOK (ı ş ğ ü ö ç kullanma): `Gemi`, `Arac`, `SasiNo`, `TuccarId`, `OdemeTalebi`.
+- Kullanıcıya görünen metinler (mesajlar, etiketler) Türkçe ve Türkçe karakterli olabilir: "Şifre", "Giriş yap".
+- File-scoped namespace (`namespace Marsa.IsMantigi.Servisler;`).
+- Her public sınıfın üstünde kısa Türkçe `/// <summary>`.
+- Para ve ağırlık için **decimal** (double değil).
+- Enum değerleri **1'den** başlar (0 = "seçilmemiş").
+- Hata durumlarında anlaşılır Türkçe mesajla `ArgumentException` / `InvalidOperationException` / `UnauthorizedAccessException` fırlat.
+- Commit mesajları Türkçe, özel karaktersiz: `Giris ekrani eklendi`.
+
+## 5. Veritabanı ve güvenlik
+- Bağlantı cümlesi Windows ortam değişkeninden okunur: **`MARSA_BAGLANTI`** (kodda ve depoda yazılmaz). Veritabanı adı: `MarsaDb` (LocalDB).
+- Migration için `MarsaDbContextFactory` (IDesignTimeDbContextFactory) kullanılır.
+- Tüm ilişkilerde silme davranışı **Restrict** (finansal kayıt silinmez; pasif yapılır veya iptal edilir).
+- Benzersiz alanlar: `Arac.SasiNo`, `Kullanici.KullaniciAdi`, `Ayar.Anahtar`, `Rihtim.Numara`, `OdemeTalebi.TalepNo`, `Makbuz.MakbuzNo`.
+- decimal hassasiyeti (18,4).
+- Şifreler PBKDF2-SHA256 + tuz (salt), 100.000 tekrar ile hash'lenir (`SifreHasher`). Şifre asla düz saklanmaz.
+- İlk müdür hesabı: kullanıcı adı **`mudur`**. İlk şifre kodda yazılmaz; ortam değişkeninden alınacak (örn. `MARSA_ILK_SIFRE`).
+- Fiyatlar ve kural sayıları KODDA DEĞİL, veritabanında: `Tarife` (fiyatlar) ve `Ayar` (kural sayıları). Ayar anahtarları `Sabitler/AyarAnahtarlari` sabitlerinden kullanılır.
+- **Tüm fiyatlar örnektir (gerçek değil).** Gerçek liman verisi depoya konmaz.
+
+## 6. İş kuralları (ücret hesabı)
+**Gün sayımı:** gün parçası tam gün sayılır (`GunHesabi.TamGunSayisi`, Math.Ceiling).
+
+**Araç ücreti (tüccar öder, sadece USD):**
+- Boşaltma: kendi motoruyla inerse 0; mekanizmayla (arızalı) inerse ağırlık sınıfına göre tek seferlik ücret.
+- Garaj: ağırlık sınıfına göre tek seferlik (her araç öder).
+- Ardiye: araç 10 gün içinde çıkarsa yok. 10 günü geçerse muafiyet 5 güne düşer ve **6. günden** itibaren her gün için gün aralığına göre ücret alınır (ardiye tarifesi 1. günden başlar).
+- Ağırlık aralığı: `MinAgirlikTon < ağırlık <= MaxAgirlikTon` (Max null = "ve üzeri").
+- Tavan: toplam, araç değerinin (gümrük onaylı fatura) yarısını geçemez. Geçerse `TavanIndirimi` kalemi (eksi tutar) eklenir.
+- 180 günü geçen araç limana devredilir.
+- Tam ödeme yapılmadan araç çıkamaz.
+- Örnek (doğrulandı): 1,5 ton, mekanizmayla, 15 gün = 75 + 42,7 + 10×2,76 = **145,3 USD**.
+
+**Rıhtım ücreti (acente öder):**
+- Günlük ücret = boş ağırlık × 0,06 USD. Boşaltma günleri (yanaşma → boşaltma bitişi) normal ücret.
+- Boşaltma bitişinden sonra 3 saat mühlet. Mühlet geçilirse gecikme günleri: 5 güne kadar ×2, 5 günü geçerse TÜM gecikme günleri ×3.
+- Örnek (doğrulandı): 5000 ton, 23 gün boşaltma = 6900; gecikme 2 gün = 8100; 5 gün = 9900; 6 gün = 12300; 7 gün = 13200.
+
+**Ödeme talebi / makbuz:**
+- Talep no: `OT-YYYY-00001`, makbuz no: `MK-YYYY-00001`.
+- Araç talebi sadece çıkarıldığı gün geçerlidir; ertesi gün iptal edilip yenisi çıkarılır.
+- Talep iptal edilir, silinmez.
+
+**Roller:** RihtimGozetmeni, SahaGozetmeni, SahaSorumlusu (ödeme talebi çıkarır), Maliye (tahsil eder, makbuz keser), Mudur (tarifeler, ayarlar, kullanıcılar), Tuccar (sadece kendi araçları ve talepleri, salt okunur). Rıhtımlar: 9 ve 14. Bir rıhtımda aynı anda tek gemi.
+
+## 7. Arayüz kararları
+- Arayüz dili **Türkçe**. Arapça (sağdan sola) sonra eklenebilir.
+- Giriş ekranı: tam ekran (Maximized), arka plan `Gorseller/giris_arkaplan.png`, oranı bozulmadan ekranı kaplayacak şekilde çizilir (sol sabit). Sağda ortada beyaz, köşeleri yuvarlak giriş kartı: Marsa logosu, "Giriş yap", kullanıcı adı, şifre (göster/gizle), "Beni hatırla", "Şifremi unuttum", "Sisteme giriş" düğmesi (laciverten turkuaza degrade), altta "Teknik destek | Bilgi işlem birimi".
+- Ana ekran (Dashboard): koyu lacivert tema. Sağda/solda sabit yan menü (Ana sayfa, Gemiler, İşlemler, Ücretler, Raporlar, Ayarlar, Yardım), üstte tarih + kullanıcı + bildirim, karşılama banner'ı (`banner_cizim.png`), arama çubuğu, 4 istatistik kartı (tek `UserControl`), "Liman detayları" kartı (`liman_gemi.png`), radar kartı (kodla çizilir, döner), "Son işlemler" tablosu. Sayılar veritabanından gelir (sabit sayı yazılmaz).
+- Görseller `Marsa.Arayuz/Gorseller` klasöründe, "Çıkış Dizinine Kopyala = Daha yeniyse kopyala".
+- Yuvarlak köşeli panel/düğme için harici kütüphane (Guna vb.) KULLANILMAZ; `Panel`/`Button`'dan kalıtım alan kendi sınıflarımız yazılır.
+- Gemi animasyonu zorunlu özellik (Timer ile).
+
+## 8. Durum
+Bitti: varlıklar, enumlar, DbContext, migration'lar, başlangıç verisi, hesaplayıcılar (rıhtım, araç), testler (21 test geçiyor), repository'ler, servisler (Ayar, Ucret, Giris, Kullanici, OdemeTalebi, Makbuz, Arac, Gemi, Tanim), `ServisKurulumu`, Arayuz projesi ve tam ekran giriş arka planı.
+Sıradaki: giriş kartı + gerçek giriş, ana ekran, gemi/araç/talep/makbuz ekranları, tüccar ekranı, müdür ekranları, yapay zeka asistanı, raporlar, README, rapor.
+
+## 9. Öğrenciyle çalışma şekli
+- Açıklamaları **Arapça (Suriye lehçesi) veya Türkçe** yap. **İngilizce yazma.**
+- Arapça ile Türkçeyi aynı satırda karıştırma: Türkçe adlar ayrı satırda/kod bloğunda, Arapça açıklama altında.
+- Küçük adımlarla ilerle; önce fikri anlat, sonra kodu ver, her dosya için tek cümleyle "neden yazdık" açıkla.
+- Bir karar gerekiyorsa (tasarım, kural) **önce öğrenciye sor**, kendi kafana göre ekleme.
+- Her adımdan sonra: derle (Ctrl+Shift+B) → hata yoksa commit.
