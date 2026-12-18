@@ -8,9 +8,6 @@ namespace Marsa.Arayuz.Kontroller;
 /// </summary>
 public class MenuOgesi : Control
 {
-    private static readonly Color AktifRenk = Color.FromArgb(20, 150, 170);
-    private static readonly Color FareRengi = Color.FromArgb(30, 56, 92);
-
     private bool _fareUzerinde;
     private bool _aktif;
 
@@ -44,7 +41,7 @@ public class MenuOgesi : Control
                | ControlStyles.UserPaint
                | ControlStyles.ResizeRedraw, true);
         BackColor = Color.Transparent;
-        ForeColor = Color.FromArgb(200, 214, 232);
+        ForeColor = Tema.YaziMenu;
         Cursor = Cursors.Hand;
         Font = new Font("Segoe UI Semibold", 11f);
     }
@@ -76,11 +73,15 @@ public class MenuOgesi : Control
         if (_aktif || _fareUzerinde)
         {
             using GraphicsPath yol = Sekiller.YuvarlakDikdortgen(new Rectangle(0, 0, Width - 1, Height - 1), KoseYaricapi);
-            using var firca = new SolidBrush(_aktif ? AktifRenk : FareRengi);
+
+            // Aktif öğe soldan sağa maviden turkuaza geçer; fare üzerindeki öğe tek renktir
+            Color solRenk = _aktif ? Tema.AktifMavi : Tema.FareUzeri;
+            Color sagRenk = _aktif ? Tema.AktifTurkuaz : Tema.FareUzeri;
+            using var firca = new LinearGradientBrush(ClientRectangle, solRenk, sagRenk, 0f);
             e.Graphics.FillPath(firca, yol);
         }
 
-        Color yaziRengi = _aktif ? Color.White : ForeColor;
+        Color yaziRengi = _aktif ? Tema.YaziAna : ForeColor;
 
         // Soldaki kare alan ikona, kalan alan yazıya ayrılır
         var ikonAlani = new Rectangle(0, 0, Height, Height);

@@ -11,12 +11,6 @@ namespace Marsa.Arayuz;
 /// </summary>
 public class AnaForm : Form
 {
-    private static readonly Color Zemin = Color.FromArgb(10, 22, 42);
-    private static readonly Color PanelRengi = Color.FromArgb(18, 36, 64);
-    private static readonly Color KenarRengi = Color.FromArgb(34, 58, 94);
-    private static readonly Color Turkuaz = Color.FromArgb(64, 200, 215);
-    private static readonly Color AcikGri = Color.FromArgb(160, 178, 202);
-
     private readonly Kullanici _kullanici;
     private readonly List<MenuOgesi> _menuOgeleri = [];
 
@@ -33,7 +27,7 @@ public class AnaForm : Form
         _kullanici = kullanici;
 
         Text = "Marsa — Ana ekran";
-        BackColor = Zemin;
+        BackColor = Tema.Zemin;
         WindowState = FormWindowState.Maximized;
         MinimumSize = new Size(S(1024), S(650));
         DoubleBuffered = true;
@@ -64,11 +58,11 @@ public class AnaForm : Form
         icerik.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         Controls.Add(icerik);
 
-        _lblSayfaBasligi = YeniEtiket("", 26f, FontStyle.Bold, Color.White, ContentAlignment.BottomCenter);
+        _lblSayfaBasligi = YeniEtiket("", 26f, FontStyle.Bold, Tema.YaziAna, ContentAlignment.BottomCenter);
         _lblSayfaBasligi.Dock = DockStyle.Fill;
         icerik.Controls.Add(_lblSayfaBasligi, 0, 0);
 
-        var lblBilgi = YeniEtiket("Bu ekran hazırlanıyor", 12f, FontStyle.Regular, AcikGri, ContentAlignment.TopCenter);
+        var lblBilgi = YeniEtiket("Bu ekran hazırlanıyor", 12f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.TopCenter);
         lblBilgi.Dock = DockStyle.Fill;
         icerik.Controls.Add(lblBilgi, 0, 1);
     }
@@ -88,13 +82,13 @@ public class AnaForm : Form
         {
             Dock = DockStyle.Fill,
             KoseYaricapi = S(16),
-            DolguRengi = PanelRengi,
-            KenarRengi = KenarRengi,
+            DolguRengi = Tema.PanelZemini,
+            KenarRengi = Tema.Kenarlik,
             Padding = new Padding(S(24), S(14), S(24), S(14))
         };
         bosluk.Controls.Add(cubuk);
 
-        _lblTarih = YeniEtiket("", 12f, FontStyle.Bold, Color.White, ContentAlignment.MiddleLeft);
+        _lblTarih = YeniEtiket("", 12f, FontStyle.Bold, Tema.YaziAna, ContentAlignment.MiddleLeft);
         _lblTarih.Dock = DockStyle.Left;
         _lblTarih.Width = S(320);
         cubuk.Controls.Add(_lblTarih);
@@ -107,11 +101,11 @@ public class AnaForm : Form
         };
         cubuk.Controls.Add(kullaniciAlani);
 
-        var lblRol = YeniEtiket(RolAdi(_kullanici.Rol), 10f, FontStyle.Regular, Turkuaz, ContentAlignment.MiddleRight);
+        var lblRol = YeniEtiket(RolAdi(_kullanici.Rol), 10f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.MiddleRight);
         lblRol.Dock = DockStyle.Fill;
         kullaniciAlani.Controls.Add(lblRol);
 
-        var lblAd = YeniEtiket(_kullanici.AdSoyad, 12f, FontStyle.Bold, Color.White, ContentAlignment.MiddleRight);
+        var lblAd = YeniEtiket(_kullanici.AdSoyad, 12f, FontStyle.Bold, Tema.YaziAna, ContentAlignment.MiddleRight);
         lblAd.Dock = DockStyle.Top;
         lblAd.Height = S(28);
         lblAd.AutoEllipsis = true;
@@ -132,20 +126,20 @@ public class AnaForm : Form
         {
             Dock = DockStyle.Fill,
             KoseYaricapi = S(18),
-            DolguRengi = PanelRengi,
-            KenarRengi = KenarRengi
+            DolguRengi = Tema.MenuZemini,
+            KenarRengi = Tema.Kenarlik
         };
         bosluk.Controls.Add(menu);
 
         // Logo + ad
         menu.Controls.Add(new CapaLogo
         {
-            CizgiRengi = Turkuaz,
+            CizgiRengi = Tema.Vurgu,
             Location = new Point(S(20), S(20)),
             Size = new Size(S(48), S(48))
         });
 
-        var lblAd = YeniEtiket("Marsa", 18f, FontStyle.Bold, Color.White, ContentAlignment.MiddleLeft);
+        var lblAd = YeniEtiket("Marsa", 18f, FontStyle.Bold, Tema.YaziAna, ContentAlignment.MiddleLeft);
         lblAd.Location = new Point(S(76), S(20));
         lblAd.Size = new Size(S(130), S(48));
         menu.Controls.Add(lblAd);
