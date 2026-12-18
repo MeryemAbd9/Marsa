@@ -206,12 +206,32 @@ public partial class GirisFormu : Form
         {
             var kullanici = _servisler.GirisServisi.GirisYap(_txtKullaniciAdi.Text, _txtSifre.Text);
 
-            MessageBox.Show($"Hoş geldiniz, {kullanici.AdSoyad}!\nRol: {kullanici.Rol}", "Marsa",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            var anaForm = new AnaForm(kullanici);
+            anaForm.FormClosed += AnaForm_FormClosed;
+            anaForm.Show();
+
+            // Şifre gizli formda kalmasın
+            _txtKullaniciAdi.Clear();
+            _txtSifre.Clear();
+            Hide();
         }
         catch (Exception ex)
         {
             _lblHata.Text = ex.Message;
+        }
+    }
+
+    // "Çıkış yap" ile kapandıysa giriş ekranına dön, X ile kapandıysa uygulamayı kapat
+    private void AnaForm_FormClosed(object? sender, FormClosedEventArgs e)
+    {
+        if (sender is AnaForm { CikisYapildi: true })
+        {
+            Show();
+            _txtKullaniciAdi.Focus();
+        }
+        else
+        {
+            Close();
         }
     }
 
@@ -243,7 +263,7 @@ public partial class GirisFormu : Form
         };
     }
 
-    private static Font IkonFontu(float boyut)
+    internal static Font IkonFontu(float boyut)
     {
         var font = new Font("Segoe Fluent Icons", boyut);
         return font.Name == "Segoe Fluent Icons" ? font : new Font("Segoe MDL2 Assets", boyut);
