@@ -1,44 +1,23 @@
-﻿using System.ComponentModel;
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 
 namespace Marsa.Arayuz.Kontroller;
 
 /// <summary>
-/// Kodla çizilen çapa (Marsa logosu). Her boyutta keskin görünür.
+/// Çizim yardımcıları (yuvarlak köşeli şekiller).
 /// </summary>
-public class CapaLogo : Control
+public static class Sekiller
 {
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public Color CizgiRengi { get; set; } = Color.FromArgb(16, 78, 130);
-
-    public CapaLogo()
+    public static GraphicsPath YuvarlakDikdortgen(Rectangle alan, int yaricap)
     {
-        SetStyle(ControlStyles.SupportsTransparentBackColor
-               | ControlStyles.OptimizedDoubleBuffer
-               | ControlStyles.AllPaintingInWmPaint
-               | ControlStyles.UserPaint
-               | ControlStyles.ResizeRedraw, true);
-        BackColor = Color.Transparent;
-    }
+        int cap = Math.Max(1, Math.Min(yaricap * 2, Math.Min(alan.Width, alan.Height)));
 
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var yol = new GraphicsPath();
+        yol.AddArc(alan.X, alan.Y, cap, cap, 180, 90);
+        yol.AddArc(alan.Right - cap, alan.Y, cap, cap, 270, 90);
+        yol.AddArc(alan.Right - cap, alan.Bottom - cap, cap, cap, 0, 90);
+        yol.AddArc(alan.X, alan.Bottom - cap, cap, cap, 90, 90);
+        yol.CloseFigure();
 
-        float b = Math.Min(Width, Height);
-        float x = Width / 2f;
-        float k = b / 20f;
-
-        using var kalem = new Pen(CizgiRengi, Math.Max(2f, b / 14f))
-        {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round
-        };
-
-        e.Graphics.DrawEllipse(kalem, x - 2 * k, 1.5f * k, 4 * k, 4 * k);
-        e.Graphics.DrawLine(kalem, x, 5.5f * k, x, 18 * k);
-        e.Graphics.DrawLine(kalem, x - 4 * k, 8 * k, x + 4 * k, 8 * k);
-        e.Graphics.DrawArc(kalem, x - 7 * k, 8 * k, 14 * k, 10 * k, 20, 140);
+        return yol;
     }
 }
