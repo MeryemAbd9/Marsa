@@ -20,14 +20,14 @@ public static class Tema
     public static readonly Color Vurgu = ColorTranslator.FromHtml("#2CB2CB");
 
     // İstatistik kartları: koyu ton zeminde, açık ton ikon ve dalgada kullanılır
-    public static readonly Color KartMor = ColorTranslator.FromHtml("#213C69");
-    public static readonly Color KartMorVurgu = ColorTranslator.FromHtml("#8A9BFF");
-    public static readonly Color KartMavi = ColorTranslator.FromHtml("#20466A");
-    public static readonly Color KartMaviVurgu = ColorTranslator.FromHtml("#96CDFF");
-    public static readonly Color KartTuruncu = ColorTranslator.FromHtml("#575546");
-    public static readonly Color KartTuruncuVurgu = ColorTranslator.FromHtml("#F6D288");
-    public static readonly Color KartYesil = ColorTranslator.FromHtml("#165566");
-    public static readonly Color KartYesilVurgu = ColorTranslator.FromHtml("#5CF8F5");
+    public static readonly Color KartMor = ColorTranslator.FromHtml("#4A35A8");
+    public static readonly Color KartMorVurgu = ColorTranslator.FromHtml("#A78BFF");
+    public static readonly Color KartMavi = ColorTranslator.FromHtml("#0F5FB8");
+    public static readonly Color KartMaviVurgu = ColorTranslator.FromHtml("#4DB4FF");
+    public static readonly Color KartTuruncu = ColorTranslator.FromHtml("#8F5C0E");
+    public static readonly Color KartTuruncuVurgu = ColorTranslator.FromHtml("#FFC23D");
+    public static readonly Color KartYesil = ColorTranslator.FromHtml("#0A766B");
+    public static readonly Color KartYesilVurgu = ColorTranslator.FromHtml("#2FF0C8");
 
     // Hata mesajı (koyu zeminde okunur kırmızı)
     public static readonly Color Hata = ColorTranslator.FromHtml("#FF8A8A");

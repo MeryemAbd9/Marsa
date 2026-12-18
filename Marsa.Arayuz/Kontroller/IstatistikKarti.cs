@@ -60,7 +60,7 @@ public class IstatistikKarti : YuvarlakPanel
         using var firca = new LinearGradientBrush(ClientRectangle, KartRengi, DolguRengi, 20f);
         g.FillPath(firca, yol);
 
-        using var kalem = new Pen(Color.FromArgb(70, VurguRengi), 1.5f);
+        using var kalem = new Pen(Color.FromArgb(170, VurguRengi), 1.5f);
         g.DrawPath(kalem, yol);
     }
 
@@ -68,8 +68,8 @@ public class IstatistikKarti : YuvarlakPanel
     {
         var daire = new Rectangle(S(16), S(16), S(48), S(48));
 
-        using var firca = new SolidBrush(Color.FromArgb(50, VurguRengi));
-        using var kalem = new Pen(Color.FromArgb(130, VurguRengi), 1.5f);
+        using var firca = new SolidBrush(Color.FromArgb(80, VurguRengi));
+        using var kalem = new Pen(Color.FromArgb(220, VurguRengi), 1.5f);
         g.FillEllipse(firca, daire);
         g.DrawEllipse(kalem, daire);
 
@@ -124,7 +124,7 @@ public class IstatistikKarti : YuvarlakPanel
         dolguYolu.CloseFigure();
 
         var dolguAlani = new RectangleF(0, taban - S(26), Width, S(40));
-        using var dolgu = new LinearGradientBrush(dolguAlani, Color.FromArgb(50, VurguRengi), Color.FromArgb(0, VurguRengi), 90f);
+        using var dolgu = new LinearGradientBrush(dolguAlani, Color.FromArgb(80, VurguRengi), Color.FromArgb(0, VurguRengi), 90f);
 
         // Dolgu kartın yuvarlak köşelerinden taşmasın
         using GraphicsPath kartYolu = Sekiller.YuvarlakDikdortgen(new Rectangle(0, 0, Width - 1, Height - 1), KoseYaricapi);
@@ -137,7 +137,7 @@ public class IstatistikKarti : YuvarlakPanel
         {
             InterpolationColors = new ColorBlend
             {
-                Colors = [Color.FromArgb(0, VurguRengi), Color.FromArgb(200, VurguRengi), Color.FromArgb(0, VurguRengi)],
+                Colors = [Color.FromArgb(0, VurguRengi), Color.FromArgb(255, VurguRengi), Color.FromArgb(0, VurguRengi)],
                 Positions = [0f, 0.5f, 1f]
             }
         };
