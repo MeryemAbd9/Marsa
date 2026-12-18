@@ -19,6 +19,19 @@ public static class Tema
     // Logo ve küçük vurgular
     public static readonly Color Vurgu = ColorTranslator.FromHtml("#2CB2CB");
 
+    // İstatistik kartları: koyu ton zeminde, açık ton ikon ve dalgada kullanılır
+    public static readonly Color KartMor = ColorTranslator.FromHtml("#213C69");
+    public static readonly Color KartMorVurgu = ColorTranslator.FromHtml("#8A9BFF");
+    public static readonly Color KartMavi = ColorTranslator.FromHtml("#20466A");
+    public static readonly Color KartMaviVurgu = ColorTranslator.FromHtml("#96CDFF");
+    public static readonly Color KartTuruncu = ColorTranslator.FromHtml("#575546");
+    public static readonly Color KartTuruncuVurgu = ColorTranslator.FromHtml("#F6D288");
+    public static readonly Color KartYesil = ColorTranslator.FromHtml("#165566");
+    public static readonly Color KartYesilVurgu = ColorTranslator.FromHtml("#5CF8F5");
+
+    // Hata mesajı (koyu zeminde okunur kırmızı)
+    public static readonly Color Hata = ColorTranslator.FromHtml("#FF8A8A");
+
     // Yazılar
     public static readonly Color YaziAna = ColorTranslator.FromHtml("#F5FFFF");
     public static readonly Color YaziMenu = ColorTranslator.FromHtml("#E1F0FE");

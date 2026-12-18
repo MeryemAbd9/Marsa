@@ -22,6 +22,7 @@ public class ServisKurulumu
     public TanimServisi TanimServisi { get; }
     public KullaniciServisi KullaniciServisi { get; }
     public GirisServisi GirisServisi { get; }
+    public OzetServisi OzetServisi { get; }
 
     public ServisKurulumu()
     {
@@ -38,15 +39,17 @@ public class ServisKurulumu
         var talepler = new OdemeTalebiRepository(db);
         var gemiler = new Repository<Gemi>(db);
         var kullanicilar = new Repository<Kullanici>(db);
+        var makbuzlar = new Repository<Makbuz>(db);
 
         AyarServisi = new AyarServisi(new Repository<Ayar>(db));
         UcretServisi = new UcretServisi(araclar, gemiler, new Repository<Tarife>(db), AyarServisi);
         OdemeTalebiServisi = new OdemeTalebiServisi(talepler, araclar, gemiler, UcretServisi);
-        MakbuzServisi = new MakbuzServisi(new Repository<Makbuz>(db), talepler);
+        MakbuzServisi = new MakbuzServisi(makbuzlar, talepler);
         AracServisi = new AracServisi(araclar, AyarServisi);
         GemiServisi = new GemiServisi(gemiler);
         TanimServisi = new TanimServisi(new Repository<Tuccar>(db), new Repository<Acente>(db));
         KullaniciServisi = new KullaniciServisi(kullanicilar);
         GirisServisi = new GirisServisi(kullanicilar);
+        OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar);
     }
 }

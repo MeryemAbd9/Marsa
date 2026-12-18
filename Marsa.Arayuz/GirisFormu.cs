@@ -206,7 +206,7 @@ public partial class GirisFormu : Form
         {
             var kullanici = _servisler.GirisServisi.GirisYap(_txtKullaniciAdi.Text, _txtSifre.Text);
 
-            var anaForm = new AnaForm(kullanici);
+            var anaForm = new AnaForm(_servisler, kullanici);
             anaForm.FormClosed += AnaForm_FormClosed;
             anaForm.Show();
 
