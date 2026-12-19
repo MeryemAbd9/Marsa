@@ -35,19 +35,28 @@ public record LimanOzeti(List<RihtimBilgisi> Rihtimlar, int BuAyGelenGemi, int B
 }
 
 /// <summary>
+/// "Son işlemler" tablosunun bir satırı: ödeme talebi veya makbuz.
+/// </summary>
+public record SonIslem(string IslemNo, string IslemTuru, string AracVeyaGemi, DateTime Tarih, OdemeTalebiDurumu Durum);
+
+/// <summary>
 /// Ana sayfa kartlarının sayılarını hesaplar. Her rol sadece izinli olduğu kartları alır.
 /// </summary>
 public class OzetServisi
 {
+    private const int SonIslemSayisi = 5;
+
     private readonly IRepository<Gemi> _gemiler;
     private readonly IRepository<Arac> _araclar;
     private readonly IRepository<OdemeTalebi> _talepler;
     private readonly IRepository<Makbuz> _makbuzlar;
     private readonly IRepository<Rihtim> _rihtimlar;
+    private readonly IRepository<OdemeTalebiKalemi> _kalemler;
 
     public OzetServisi(IRepository<Gemi> gemiler, IRepository<Arac> araclar, IRepository<OdemeTalebi> talepler,
-        IRepository<Makbuz> makbuzlar, IRepository<Rihtim> rihtimlar)
+        IRepository<Makbuz> makbuzlar, IRepository<Rihtim> rihtimlar, IRepository<OdemeTalebiKalemi> kalemler)
     {
+        _kalemler = kalemler;
         _rihtimlar = rihtimlar;
         _gemiler = gemiler;
         _araclar = araclar;
@@ -93,6 +102,94 @@ public class OzetServisi
             gemiler.Count(g => BuAyMi(g.YanasmaZamani)),
             _araclar.TumunuGetir().Count(a => BuAyMi(a.SahaGirisZamani)));
     }
+
+    /// <summary>
+    /// En yeni ödeme talepleri ve makbuzları verir. Her rol sadece kendi işine ait kayıtları alır.
+    /// </summary>
+    public List<SonIslem> SonIslemleriGetir(Kullanici kullanici)
+    {
+        List<OdemeTalebi> talepler = GorebilecegiTalepler(kullanici);
+
+        // Talep ve makbuz aynı listede dursun diye ikisi de (talep, makbuz) çifti yapılır
+        var islemler = talepler
+            .Select(t => (Talep: t, Makbuz: (Makbuz?)null, Tarih: t.DuzenlemeTarihi))
+            .ToList();
+
+        if (MakbuzGorebilirMi(kullanici.Rol))
+        {
+            islemler.AddRange(_makbuzlar.TumunuGetir().Join(talepler,
+                m => m.OdemeTalebiId,
+                t => t.Id,
+                (m, t) => (Talep: t, Makbuz: (Makbuz?)m, Tarih: m.OdemeTarihi)));
+        }
+
+        return islemler
+            .OrderByDescending(i => i.Tarih)
+            .Take(SonIslemSayisi)
+            .Select(i => i.Makbuz == null ? TalepSatiri(i.Talep) : MakbuzSatiri(i.Makbuz, i.Talep))
+            .ToList();
+    }
+
+    private List<OdemeTalebi> GorebilecegiTalepler(Kullanici kullanici)
+    {
+        List<OdemeTalebi> talepler = _talepler.TumunuGetir();
+
+        return kullanici.Rol switch
+        {
+            KullaniciRolu.RihtimGozetmeni => talepler.Where(GemiTalebiMi).ToList(),
+            KullaniciRolu.SahaGozetmeni => talepler.Where(t => !GemiTalebiMi(t)).ToList(),
+            KullaniciRolu.SahaSorumlusu or KullaniciRolu.Maliye or KullaniciRolu.Mudur => talepler,
+            KullaniciRolu.Tuccar => TuccarinTalepleri(talepler, TuccarIdBul(kullanici)),
+            _ => throw new ArgumentException("Kullanıcının rolü tanımlı değil.")
+        };
+    }
+
+    private static List<OdemeTalebi> TuccarinTalepleri(List<OdemeTalebi> talepler, int tuccarId) =>
+        talepler.Where(t => t.TuccarId == tuccarId).ToList();
+
+    // Tüccar da makbuz görür, ama sadece kendi taleplerinin makbuzlarını
+    private static bool MakbuzGorebilirMi(KullaniciRolu rol) =>
+        rol is KullaniciRolu.Maliye or KullaniciRolu.Mudur or KullaniciRolu.Tuccar;
+
+    // Rıhtım ücreti talebi gemiye, araç talebi tüccara bağlıdır
+    private static bool GemiTalebiMi(OdemeTalebi talep) => talep.GemiId != null;
+
+    private SonIslem TalepSatiri(OdemeTalebi talep) => new(
+        talep.TalepNo,
+        GemiTalebiMi(talep) ? "Rıhtım ücreti" : "Araç ödeme talebi",
+        AracVeyaGemiAdi(talep),
+        talep.DuzenlemeTarihi,
+        talep.Durum);
+
+    private SonIslem MakbuzSatiri(Makbuz makbuz, OdemeTalebi talep) => new(
+        makbuz.MakbuzNo,
+        "Makbuz (tahsilat)",
+        AracVeyaGemiAdi(talep),
+        makbuz.OdemeTarihi,
+        OdemeTalebiDurumu.Odendi);
+
+    // Şasi numarası uzun olduğu için sadece son 4 karakteri gösterilir
+    private string AracVeyaGemiAdi(OdemeTalebi talep)
+    {
+        if (GemiTalebiMi(talep))
+        {
+            Gemi? gemi = _gemiler.TumunuGetir().FirstOrDefault(g => g.Id == talep.GemiId);
+            return gemi == null ? "-" : $"Gemi: {gemi.Ad}";
+        }
+
+        int? aracId = _kalemler.TumunuGetir()
+            .FirstOrDefault(k => k.OdemeTalebiId == talep.Id && k.AracId != null)?.AracId;
+        Arac? arac = _araclar.TumunuGetir().FirstOrDefault(a => a.Id == aracId);
+        if (arac == null)
+        {
+            return "-";
+        }
+
+        return arac.SasiNo.Length <= 4 ? $"Şasi {arac.SasiNo}" : $"Şasi ...{arac.SasiNo[^4..]}";
+    }
+
+    private static int TuccarIdBul(Kullanici kullanici) =>
+        kullanici.TuccarId ?? throw new InvalidOperationException("Bu kullanıcı bir tüccara bağlı değil.");
 
     private static bool BuAyMi(DateTime zaman) =>
         zaman.Year == DateTime.Today.Year && zaman.Month == DateTime.Today.Month;
@@ -140,8 +237,7 @@ public class OzetServisi
     // Tüccar sadece kendi araçlarını ve taleplerini sayabilir
     private List<OzetBilgisi> TuccarOzeti(Kullanici kullanici)
     {
-        int tuccarId = kullanici.TuccarId
-            ?? throw new InvalidOperationException("Bu kullanıcı bir tüccara bağlı değil.");
+        int tuccarId = TuccarIdBul(kullanici);
 
         int aracSayisi = _araclar.TumunuGetir().Count(a => a.TuccarId == tuccarId && SahadaMi(a));
         int talepSayisi = _talepler.TumunuGetir().Count(t => t.TuccarId == tuccarId && BekliyorMu(t));

@@ -50,6 +50,7 @@ public class ServisKurulumu
         TanimServisi = new TanimServisi(new Repository<Tuccar>(db), new Repository<Acente>(db));
         KullaniciServisi = new KullaniciServisi(kullanicilar);
         GirisServisi = new GirisServisi(kullanicilar);
-        OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar, new Repository<Rihtim>(db));
+        OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar,
+            new Repository<Rihtim>(db), new Repository<OdemeTalebiKalemi>(db));
     }
 }

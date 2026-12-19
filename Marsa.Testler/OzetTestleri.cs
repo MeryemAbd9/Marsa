@@ -14,11 +14,12 @@ public class OzetTestleri
     private readonly SahteRepository<OdemeTalebi> _talepler = new();
     private readonly SahteRepository<Makbuz> _makbuzlar = new();
     private readonly SahteRepository<Rihtim> _rihtimlar = new();
+    private readonly SahteRepository<OdemeTalebiKalemi> _kalemler = new();
     private readonly OzetServisi _servis;
 
     public OzetTestleri()
     {
-        _servis = new OzetServisi(_gemiler, _araclar, _talepler, _makbuzlar, _rihtimlar);
+        _servis = new OzetServisi(_gemiler, _araclar, _talepler, _makbuzlar, _rihtimlar, _kalemler);
     }
 
     private decimal Deger(OzetTuru tur, KullaniciRolu rol = KullaniciRolu.Mudur, int? tuccarId = null)
@@ -149,5 +150,80 @@ public class OzetTestleri
         var kullanici = new Kullanici { Rol = rol, TuccarId = 1 };
 
         Assert.Equal(beklenen, _servis.OzetGetir(kullanici).Select(o => o.Tur));
+    }
+
+    // 1 numaralı tüccarın ödenmiş, 2 numaralı tüccarın bekleyen araç talebi ve ödenmiş bir gemi talebi
+    private void SonIslemVerisiHazirla()
+    {
+        var gun = new DateTime(2026, 1, 10);
+
+        _gemiler.Ekle(new Gemi { Id = 5, Ad = "ÖRNEK-1" });
+        _araclar.Ekle(new Arac { Id = 7, SasiNo = "ORNEK00001907", TuccarId = 1 });
+        _araclar.Ekle(new Arac { Id = 8, SasiNo = "ORNEK00004821", TuccarId = 2 });
+
+        _talepler.Ekle(new OdemeTalebi { Id = 1, TalepNo = "OT-1", TuccarId = 1, DuzenlemeTarihi = gun, Durum = OdemeTalebiDurumu.Odendi });
+        _talepler.Ekle(new OdemeTalebi { Id = 2, TalepNo = "OT-2", TuccarId = 2, DuzenlemeTarihi = gun.AddHours(2) });
+        _talepler.Ekle(new OdemeTalebi { Id = 3, TalepNo = "OT-3", AcenteId = 1, GemiId = 5, DuzenlemeTarihi = gun.AddHours(3), Durum = OdemeTalebiDurumu.Odendi });
+        _kalemler.Ekle(new OdemeTalebiKalemi { OdemeTalebiId = 1, AracId = 7 });
+        _kalemler.Ekle(new OdemeTalebiKalemi { OdemeTalebiId = 2, AracId = 8 });
+
+        _makbuzlar.Ekle(new Makbuz { MakbuzNo = "MK-1", OdemeTalebiId = 1, OdemeTarihi = gun.AddHours(1) });
+        _makbuzlar.Ekle(new Makbuz { MakbuzNo = "MK-2", OdemeTalebiId = 3, OdemeTarihi = gun.AddHours(4) });
+    }
+
+    [Theory]
+    [InlineData(KullaniciRolu.RihtimGozetmeni, new[] { "OT-3" })]
+    [InlineData(KullaniciRolu.SahaGozetmeni, new[] { "OT-2", "OT-1" })]
+    [InlineData(KullaniciRolu.SahaSorumlusu, new[] { "OT-3", "OT-2", "OT-1" })]
+    [InlineData(KullaniciRolu.Maliye, new[] { "MK-2", "OT-3", "OT-2", "MK-1", "OT-1" })]
+    [InlineData(KullaniciRolu.Mudur, new[] { "MK-2", "OT-3", "OT-2", "MK-1", "OT-1" })]
+    [InlineData(KullaniciRolu.Tuccar, new[] { "MK-1", "OT-1" })]
+    public void SonIslemler_HerRolSadeceKendiKayitlariniYenidenEskiyeGorur(KullaniciRolu rol, string[] beklenen)
+    {
+        SonIslemVerisiHazirla();
+
+        List<SonIslem> islemler = _servis.SonIslemleriGetir(new Kullanici { Rol = rol, TuccarId = 1 });
+
+        Assert.Equal(beklenen, islemler.Select(i => i.IslemNo));
+    }
+
+    [Fact]
+    public void SonIslemler_SatirBilgileriDogrudur()
+    {
+        SonIslemVerisiHazirla();
+
+        List<SonIslem> islemler = _servis.SonIslemleriGetir(new Kullanici { Rol = KullaniciRolu.Mudur });
+
+        var gun = new DateTime(2026, 1, 10);
+        Assert.Equal(new SonIslem("MK-2", "Makbuz (tahsilat)", "Gemi: ÖRNEK-1", gun.AddHours(4), OdemeTalebiDurumu.Odendi), islemler[0]);
+        Assert.Equal(new SonIslem("OT-3", "Rıhtım ücreti", "Gemi: ÖRNEK-1", gun.AddHours(3), OdemeTalebiDurumu.Odendi), islemler[1]);
+        Assert.Equal(new SonIslem("OT-2", "Araç ödeme talebi", "Şasi ...4821", gun.AddHours(2), OdemeTalebiDurumu.Bekliyor), islemler[2]);
+        Assert.Equal(new SonIslem("MK-1", "Makbuz (tahsilat)", "Şasi ...1907", gun.AddHours(1), OdemeTalebiDurumu.Odendi), islemler[3]);
+    }
+
+    [Fact]
+    public void SonIslemler_EnYeniBesKayitlaSinirlidir()
+    {
+        for (int i = 1; i <= 7; i++)
+        {
+            _talepler.Ekle(new OdemeTalebi { Id = i, TalepNo = $"OT-{i}", TuccarId = 1, DuzenlemeTarihi = new DateTime(2026, 1, i) });
+        }
+
+        List<SonIslem> islemler = _servis.SonIslemleriGetir(new Kullanici { Rol = KullaniciRolu.Mudur });
+
+        Assert.Equal(["OT-7", "OT-6", "OT-5", "OT-4", "OT-3"], islemler.Select(i => i.IslemNo));
+    }
+
+    [Fact]
+    public void SonIslemler_KayitYoksaBosListeDoner()
+    {
+        Assert.Empty(_servis.SonIslemleriGetir(new Kullanici { Rol = KullaniciRolu.Mudur }));
+    }
+
+    [Fact]
+    public void SonIslemler_TuccaraBagliOlmayanVeyaRolsuzKullaniciHataVerir()
+    {
+        Assert.Throws<InvalidOperationException>(() => _servis.SonIslemleriGetir(new Kullanici { Rol = KullaniciRolu.Tuccar }));
+        Assert.Throws<ArgumentException>(() => _servis.SonIslemleriGetir(new Kullanici()));
     }
 }

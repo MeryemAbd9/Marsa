@@ -25,6 +25,7 @@ public class AnaForm : Form
     private TableLayoutPanel _kartAlani = null!;
     private LimanDetayKarti _limanDetayKarti = null!;
     private LimanDurumKarti _limanDurumKarti = null!;
+    private SonIslemlerKarti _sonIslemlerKarti = null!;
 
     /// <summary>
     /// "Çıkış yap" ile kapandıysa true, pencere X ile kapatıldıysa false.
@@ -79,7 +80,7 @@ public class AnaForm : Form
         _hazirlananSayfa.Controls.Add(lblBilgi, 0, 1);
     }
 
-    // Ana sayfa: üstte karşılama banner'ı, ortada istatistik kartları ve liman detayları, altta liman durumu
+    // Ana sayfa: üstte karşılama banner'ı, ortada istatistik kartları ve liman detayları, altta liman durumu ve son işlemler
     private void AnaSayfayiOlustur()
     {
         _anaSayfa = new Panel
@@ -88,9 +89,10 @@ public class AnaForm : Form
             Padding = new Padding(S(16), S(16), 0, 0),
             AutoScroll = true
         };
+        KoyuKaydirma.Uygula(_anaSayfa);
         Controls.Add(_anaSayfa);
 
-        // Alt alan kalan yüksekliği alır. Son iki sütun "Son işlemler" tablosu için ayrıldı
+        // Alt alan kalan yüksekliği alır: ilk sütunda liman durumu, son iki sütunda son işlemler
         TableLayoutPanel altAlan = UcSutunluAlan();
         altAlan.Dock = DockStyle.Fill;
         altAlan.RowCount = 1;
@@ -104,6 +106,15 @@ public class AnaForm : Form
             KoseYaricapi = S(16)
         };
         altAlan.Controls.Add(_limanDurumKarti, 0, 0);
+
+        _sonIslemlerKarti = new SonIslemlerKarti(GirisFormu.IkonFontu(14f))
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 0, S(16)),
+            KoseYaricapi = S(16)
+        };
+        altAlan.Controls.Add(_sonIslemlerKarti, 1, 0);
+        altAlan.SetColumnSpan(_sonIslemlerKarti, 2);
 
         // İstatistik kartları ilk iki sütunda 2x2 durur, liman detayları üçüncü sütunu kaplar
         _kartAlani = UcSutunluAlan();
@@ -163,10 +174,12 @@ public class AnaForm : Form
         _lblHata.Visible = false;
 
         LimanOzeti? limanOzeti = null;
+        List<SonIslem>? sonIslemler = null;
         try
         {
             List<OzetBilgisi> ozetler = _servisler.OzetServisi.OzetGetir(_kullanici);
             limanOzeti = _servisler.OzetServisi.LimanOzetiGetir(_kullanici);
+            sonIslemler = _servisler.OzetServisi.SonIslemleriGetir(_kullanici);
 
             for (int i = 0; i < ozetler.Count; i++)
             {
@@ -180,6 +193,12 @@ public class AnaForm : Form
         }
 
         LimanKartlariniGoster(limanOzeti);
+        SonIslemleriGoster(sonIslemler, limanOzeti != null);
+
+        // Pencere bu yükseklikten küçükse dikey kaydırma çubuğu çıkar
+        _anaSayfa.AutoScrollMinSize = sonIslemler != null
+            ? new Size(0, S(182 + 220) + _kartAlani.Height)
+            : Size.Empty;
     }
 
     // Özet yoksa (tüccar veya veri hatası) liman kartları gizlenir
@@ -194,8 +213,22 @@ public class AnaForm : Form
         _limanDetayKarti.Visible = ozet != null;
         _limanDurumKarti.Visible = ozet != null;
 
-        // Pencere bu yükseklikten küçükse dikey kaydırma çubuğu çıkar
-        _anaSayfa.AutoScrollMinSize = ozet != null ? new Size(0, S(600)) : Size.Empty;
+        // Liman detayları yoksa istatistik kartlarının tek satırı yeter
+        _kartAlani.Height = ozet != null ? S(272) : S(136);
+    }
+
+    // Radar kartı yoksa (tüccar) tablo bütün genişliği kaplar
+    private void SonIslemleriGoster(List<SonIslem>? islemler, bool radarVarMi)
+    {
+        if (islemler != null)
+        {
+            _sonIslemlerKarti.Goster(islemler);
+        }
+        _sonIslemlerKarti.Visible = islemler != null;
+
+        var alan = (TableLayoutPanel)_sonIslemlerKarti.Parent!;
+        alan.SetColumn(_sonIslemlerKarti, radarVarMi ? 1 : 0);
+        alan.SetColumnSpan(_sonIslemlerKarti, radarVarMi ? 2 : 3);
     }
 
     private IstatistikKarti YeniKart(OzetBilgisi ozet)
@@ -253,10 +286,11 @@ public class AnaForm : Form
         _lblTarih.Width = S(320);
         cubuk.Controls.Add(_lblTarih);
 
+        cubuk.Controls.Add(ZilVeAvatarAlani());
+
         var kullaniciAlani = new Panel
         {
             Dock = DockStyle.Right,
-            Width = S(320),
             BackColor = Color.Transparent
         };
         cubuk.Controls.Add(kullaniciAlani);
@@ -270,6 +304,31 @@ public class AnaForm : Form
         lblAd.Height = S(28);
         lblAd.AutoEllipsis = true;
         kullaniciAlani.Controls.Add(lblAd);
+
+        // Avatar ada yakın dursun diye alan, yazı kadar geniştir
+        int yaziGenisligi = Math.Max(lblAd.PreferredWidth, lblRol.PreferredWidth) + S(12);
+        kullaniciAlani.Width = Math.Min(yaziGenisligi, S(280));
+    }
+
+    // Kullanıcı adının solundaki zil, ayırıcı çizgi ve avatar
+    private Panel ZilVeAvatarAlani()
+    {
+        var alan = new Panel { Dock = DockStyle.Right, Width = S(122), BackColor = Color.Transparent };
+
+        // Bildirim özelliği henüz yok; bu yüzden zilde sayı gösterilmez ve tıklanmaz
+        var zil = YeniEtiket("\uEA8F", 10f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.MiddleCenter);
+        zil.Font = GirisFormu.IkonFontu(17f);
+        zil.Bounds = new Rectangle(0, S(4), S(44), S(44));
+        alan.Controls.Add(zil);
+
+        alan.Controls.Add(new Panel
+        {
+            Bounds = new Rectangle(S(56), S(8), Math.Max(1, S(1)), S(36)),
+            BackColor = Tema.Kenarlik
+        });
+
+        alan.Controls.Add(new KullaniciAvatari { Bounds = new Rectangle(S(70), S(5), S(42), S(42)) });
+        return alan;
     }
 
     private void YanMenuyuOlustur()
@@ -325,7 +384,17 @@ public class AnaForm : Form
             Close();
         };
         menu.Controls.Add(cikis);
-        menu.Resize += (s, e) => cikis.Top = menu.Height - cikis.Height - S(12);
+
+        // Fener, menü öğeleri ile "Çıkış yap" arasındaki boşluğa yerleşir
+        var fener = new FenerGorseli(
+            Path.Combine(AppContext.BaseDirectory, "Gorseller", "fener.png"), "Dijital liman yönetimi");
+        menu.Controls.Add(fener);
+
+        menu.Resize += (s, e) =>
+        {
+            cikis.Top = menu.Height - cikis.Height - S(12);
+            fener.Yerlestir(S(12), S(196), y + S(4), cikis.Top - S(6));
+        };
 
         // Ana sayfa her rolde ilk sıradadır
         SayfaSec(_menuOgeleri[0], MenuSayfasi.AnaSayfa);

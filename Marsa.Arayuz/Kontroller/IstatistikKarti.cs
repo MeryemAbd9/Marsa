@@ -82,26 +82,11 @@ public class IstatistikKarti : YuvarlakPanel
         int x = S(74);
         int genislik = Width - x - S(8);
 
-        using Font baslikFontu = SiganFont(g, Baslik, "Segoe UI Semibold", 10f, FontStyle.Regular, genislik);
+        using Font baslikFontu = Sekiller.SiganFont(g, Baslik, "Segoe UI Semibold", 10f, FontStyle.Regular, genislik);
         TextRenderer.DrawText(g, Baslik, baslikFontu, new Rectangle(x, S(14), genislik, S(22)), Tema.YaziMenu, YaziBicimi);
 
-        using Font degerFontu = SiganFont(g, Deger, "Segoe UI", 20f, FontStyle.Bold, genislik);
+        using Font degerFontu = Sekiller.SiganFont(g, Deger, "Segoe UI", 20f, FontStyle.Bold, genislik);
         TextRenderer.DrawText(g, Deger, degerFontu, new Rectangle(x, S(36), genislik, S(40)), Tema.YaziAna, YaziBicimi);
-    }
-
-    // Uzun yazılar kesilmesin diye font, yazı karta sığana kadar küçültülür
-    private static Font SiganFont(Graphics g, string metin, string fontAdi, float boyut, FontStyle stil, int genislik)
-    {
-        var font = new Font(fontAdi, boyut, stil);
-
-        while (boyut > 8f && TextRenderer.MeasureText(g, metin, font, Size.Empty, YaziBicimi).Width > genislik)
-        {
-            font.Dispose();
-            boyut -= 0.5f;
-            font = new Font(fontAdi, boyut, stil);
-        }
-
-        return font;
     }
 
     // Dalga sadece süstür, veri göstermez; bu yüzden her kartta aynı şekildedir

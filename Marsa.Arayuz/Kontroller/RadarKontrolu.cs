@@ -10,6 +10,7 @@ public class RadarKontrolu : Control
 {
     private const int KareSuresiMs = 50;   // saniyede 20 kare
     private const int TurSuresiMs = 4000;  // bir tam tur
+    private const float DisHalkaOrani = 1.1f;  // ince dış halka / ana halka
     private const int IzAcisi = 70;        // kolun arkasında bıraktığı iz (derece)
 
     private readonly System.Windows.Forms.Timer _zamanlayici = new() { Interval = KareSuresiMs };
@@ -88,7 +89,8 @@ public class RadarKontrolu : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        float yaricap = Math.Min(Width, Height) / 2f - 2;
+        // Ana halkanın dışında ince ikinci halka ve parlama için yer bırakılır
+        float yaricap = (Math.Min(Width, Height) / 2f - 2) / DisHalkaOrani;
         if (yaricap < 10)
         {
             g.Clear(BackColor);
@@ -120,8 +122,10 @@ public class RadarKontrolu : Control
 
         using var zemin = new SolidBrush(Color.FromArgb(25, Tema.Radar));
         using var kalem = new Pen(Color.FromArgb(90, Tema.Radar));
-        using var disKalem = new Pen(Color.FromArgb(200, Tema.Radar), 1.5f);
+        using var anaKalem = new Pen(Tema.Radar, Math.Max(2f, yaricap / 45));
 
+        ParlamayiCiz(g, x, y, yaricap);
+        KoseCizgileriniCiz(g);
         g.FillEllipse(zemin, x - yaricap, y - yaricap, 2 * yaricap, 2 * yaricap);
         for (int i = 1; i <= 3; i++)
         {
@@ -130,9 +134,33 @@ public class RadarKontrolu : Control
         }
         g.DrawLine(kalem, x - yaricap, y, x + yaricap, y);
         g.DrawLine(kalem, x, y - yaricap, x, y + yaricap);
-        g.DrawEllipse(disKalem, x - yaricap, y - yaricap, 2 * yaricap, 2 * yaricap);
+        g.DrawEllipse(anaKalem, x - yaricap, y - yaricap, 2 * yaricap, 2 * yaricap);
+
+        float dis = yaricap * DisHalkaOrani;
+        g.DrawEllipse(kalem, x - dis, y - dis, 2 * dis, 2 * dis);
 
         return resim;
+    }
+
+    // Üst üste çizilen saydam ve kalın halkalar ana halkanın etrafında hafif parlama yapar
+    private static void ParlamayiCiz(Graphics g, float x, float y, float yaricap)
+    {
+        for (int i = 1; i <= 5; i++)
+        {
+            using var kalem = new Pen(Color.FromArgb(14, Tema.Radar), yaricap * 0.035f * i);
+            g.DrawEllipse(kalem, x - yaricap, y - yaricap, 2 * yaricap, 2 * yaricap);
+        }
+    }
+
+    // Sol üst ve sol alt köşedeki küçük köşe çizgileri
+    private void KoseCizgileriniCiz(Graphics g)
+    {
+        float uzunluk = Math.Min(Width, Height) * 0.1f;
+        float alt = Height - 2;
+        using var kalem = new Pen(Color.FromArgb(130, Tema.Radar), 1.5f);
+
+        g.DrawLines(kalem, [new PointF(1, 1 + uzunluk), new PointF(1, 1), new PointF(1 + uzunluk, 1)]);
+        g.DrawLines(kalem, [new PointF(1, alt - uzunluk), new PointF(1, alt), new PointF(1 + uzunluk, alt)]);
     }
 
     // Kolun arkasındaki iz, gittikçe saydamlaşan ince dilimlerden oluşur
