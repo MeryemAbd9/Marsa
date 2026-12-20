@@ -10,9 +10,9 @@ namespace Marsa.IsMantigi.Servisler;
 public class MakbuzServisi
 {
     private readonly IRepository<Makbuz> _makbuzlar;
-    private readonly OdemeTalebiRepository _talepler;
+    private readonly IOdemeTalebiRepository _talepler;
 
-    public MakbuzServisi(IRepository<Makbuz> makbuzlar, OdemeTalebiRepository talepler)
+    public MakbuzServisi(IRepository<Makbuz> makbuzlar, IOdemeTalebiRepository talepler)
     {
         _makbuzlar = makbuzlar;
         _talepler = talepler;

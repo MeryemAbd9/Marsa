@@ -1,4 +1,5 @@
-﻿using Marsa.VeriErisim.Depolar;
+﻿using Marsa.IsMantigi.Guvenlik;
+using Marsa.VeriErisim.Depolar;
 using Marsa.VeriErisim.Varliklar;
 
 namespace Marsa.IsMantigi.Servisler;
@@ -37,8 +38,9 @@ public class TanimServisi
         return _tuccarlar.TumunuGetir().OrderBy(t => t.AdSoyad).ToList();
     }
 
-    public Acente AcenteEkle(string ad, string? telefon)
+    public Acente AcenteEkle(Kullanici yapan, string ad, string? telefon)
     {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.GemiKaydiYapabilir(yapan.Rol));
         AdKontrol(ad);
 
         var acente = new Acente { Ad = ad.Trim(), Telefon = telefon?.Trim() };
@@ -46,8 +48,9 @@ public class TanimServisi
         return acente;
     }
 
-    public void AcenteGuncelle(Acente acente)
+    public void AcenteGuncelle(Kullanici yapan, Acente acente)
     {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.GemiKaydiYapabilir(yapan.Rol));
         AdKontrol(acente.Ad);
         _acenteler.Guncelle(acente);
     }

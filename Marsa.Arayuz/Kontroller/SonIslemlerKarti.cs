@@ -126,17 +126,9 @@ public class SonIslemlerKarti : YuvarlakPanel
             _ => throw new ArgumentException("Ödeme talebi durumu tanımlı değil.")
         };
 
-        int genislik = Sekiller.YaziGenisligi(g, metin, _etiketFontu) + S(20);
-        int yukseklik = S(22);
-        var etiket = new Rectangle(hucre.X, hucre.Y + (hucre.Height - yukseklik) / 2, genislik, yukseklik);
-
-        using GraphicsPath yol = Sekiller.YuvarlakDikdortgen(etiket, yukseklik / 2);
-        using var firca = new SolidBrush(Color.FromArgb(45, renk));
-        using var kalem = new Pen(Color.FromArgb(200, renk));
-        g.FillPath(firca, yol);
-        g.DrawPath(kalem, yol);
-        TextRenderer.DrawText(g, metin, _etiketFontu, etiket, renk,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        // Dar pencerede etiket, hücre ile kart kenarı arasındaki boşluğu da kullanabilir
+        hucre.Width += S(14);
+        Sekiller.DurumEtiketiCiz(g, metin, _etiketFontu, renk, hucre, DeviceDpi / 96f);
     }
 
     // Satırın verilen sütununa düşen alan

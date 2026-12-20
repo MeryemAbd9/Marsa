@@ -33,7 +33,7 @@ public static class MenuYetkileri
                 [MenuSayfasi.AnaSayfa, MenuSayfasi.Islemler, MenuSayfasi.Yardim],
 
             KullaniciRolu.SahaSorumlusu =>
-                [MenuSayfasi.AnaSayfa, MenuSayfasi.Islemler, MenuSayfasi.Ucretler, MenuSayfasi.Yardim],
+                [MenuSayfasi.AnaSayfa, MenuSayfasi.Gemiler, MenuSayfasi.Islemler, MenuSayfasi.Ucretler, MenuSayfasi.Yardim],
 
             KullaniciRolu.Maliye =>
                 [MenuSayfasi.AnaSayfa, MenuSayfasi.Ucretler, MenuSayfasi.Raporlar, MenuSayfasi.Yardim],

@@ -1,4 +1,5 @@
-﻿using Marsa.VeriErisim.Depolar;
+using System.Reflection;
+using Marsa.VeriErisim.Depolar;
 
 namespace Marsa.Testler;
 
@@ -7,15 +8,27 @@ namespace Marsa.Testler;
 /// </summary>
 public class SahteRepository<T> : IRepository<T> where T : class
 {
+    private static readonly PropertyInfo IdAlani = typeof(T).GetProperty("Id")!;
+
     private readonly List<T> _liste = new List<T>();
 
     public List<T> TumunuGetir() => _liste.ToList();
 
-    public T? IdIleGetir(int id) => null;
+    public T? IdIleGetir(int id) => _liste.FirstOrDefault(v => IdOku(v) == id);
 
-    public void Ekle(T varlik) => _liste.Add(varlik);
+    // Veritabanı gibi, numarası olmayan kayda sıradaki Id verilir
+    public void Ekle(T varlik)
+    {
+        if (IdOku(varlik) == 0)
+        {
+            IdAlani.SetValue(varlik, _liste.Select(IdOku).DefaultIfEmpty(0).Max() + 1);
+        }
+        _liste.Add(varlik);
+    }
 
     public void Guncelle(T varlik) { }
 
     public void Sil(T varlik) => _liste.Remove(varlik);
+
+    private static int IdOku(T varlik) => (int)IdAlani.GetValue(varlik)!;
 }

@@ -1,4 +1,5 @@
-﻿using Marsa.IsMantigi.Hesaplama;
+﻿using Marsa.IsMantigi.Guvenlik;
+using Marsa.IsMantigi.Hesaplama;
 using Marsa.VeriErisim.Depolar;
 using Marsa.VeriErisim.Enumlar;
 using Marsa.VeriErisim.Varliklar;
@@ -10,12 +11,12 @@ namespace Marsa.IsMantigi.Servisler;
 /// </summary>
 public class OdemeTalebiServisi
 {
-    private readonly OdemeTalebiRepository _talepler;
+    private readonly IOdemeTalebiRepository _talepler;
     private readonly AracRepository _araclar;
     private readonly IRepository<Gemi> _gemiler;
     private readonly UcretServisi _ucretServisi;
 
-    public OdemeTalebiServisi(OdemeTalebiRepository talepler, AracRepository araclar, IRepository<Gemi> gemiler, UcretServisi ucretServisi)
+    public OdemeTalebiServisi(IOdemeTalebiRepository talepler, AracRepository araclar, IRepository<Gemi> gemiler, UcretServisi ucretServisi)
     {
         _talepler = talepler;
         _araclar = araclar;
@@ -70,18 +71,44 @@ public class OdemeTalebiServisi
         return talep;
     }
 
-    public OdemeTalebi GemiIcinOlustur(int gemiId, int duzenleyenKullaniciId)
+    /// <summary>Geminin verilen andaki rıhtım ücretini, ödediğini ve bekleyen talebini bulur.</summary>
+    public GemiBorcu GemiBorcuHesapla(int gemiId, DateTime zaman)
     {
+        List<OdemeTalebi> talepler = _talepler.GemininTalepleri(gemiId);
+
+        return new GemiBorcu(
+            _ucretServisi.RihtimUcretiHesapla(gemiId, zaman),
+            talepler.Where(t => t.Durum == OdemeTalebiDurumu.Odendi).Sum(t => t.ToplamUsd),
+            talepler.FirstOrDefault(t => t.Durum == OdemeTalebiDurumu.Bekliyor));
+    }
+
+    /// <summary>İptal edilen talepler geçerli sayılmaz.</summary>
+    public bool GemininGecerliTalebiVarMi(int gemiId)
+    {
+        return _talepler.GemininTalepleri(gemiId).Any(t => t.Durum != OdemeTalebiDurumu.IptalEdildi);
+    }
+
+    /// <summary>
+    /// Geminin ödenmemiş rıhtım ücreti için talep çıkarır. Daha önce ödeme yapıldıysa sadece fark istenir.
+    /// </summary>
+    public OdemeTalebi GemiIcinOlustur(Kullanici yapan, int gemiId)
+    {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.TalepCikarabilir(yapan.Rol));
+
         Gemi gemi = _gemiler.IdIleGetir(gemiId)
             ?? throw new InvalidOperationException("Gemi bulunamadı.");
 
-        if (_talepler.GemininBekleyenTalebiVarMi(gemiId))
+        DateTime simdi = DateTime.Now;
+        GemiBorcu borc = GemiBorcuHesapla(gemiId, gemi.AyrilisZamani ?? simdi);
+
+        if (borc.BekleyenTalep != null)
         {
             throw new InvalidOperationException("Bu gemi için bekleyen bir ödeme talebi zaten var.");
         }
-
-        DateTime simdi = DateTime.Now;
-        RihtimUcretiSonucu sonuc = _ucretServisi.RihtimUcretiHesapla(gemiId, gemi.AyrilisZamani ?? simdi);
+        if (borc.Kalan == 0)
+        {
+            throw new InvalidOperationException("Bu geminin ödenecek rıhtım ücreti yok.");
+        }
 
         var talep = new OdemeTalebi
         {
@@ -89,15 +116,17 @@ public class OdemeTalebiServisi
             DuzenlemeTarihi = simdi,
             AcenteId = gemi.AcenteId,
             GemiId = gemi.Id,
-            DuzenleyenKullaniciId = duzenleyenKullaniciId,
-            ToplamUsd = sonuc.Toplam
+            DuzenleyenKullaniciId = yapan.Id,
+            ToplamUsd = borc.Odenen > 0 ? borc.Kalan : borc.Ucret.Toplam
         };
 
-        talep.Kalemler.Add(Kalem(null, UcretTuru.Rihtim, $"{gemi.Ad} - Rıhtım, boşaltma ({sonuc.BosaltmaGunu} gün)", sonuc.BosaltmaGunu, sonuc.BosaltmaUcreti));
-
-        if (sonuc.GecikmeGunu > 0)
+        if (borc.Odenen > 0)
         {
-            talep.Kalemler.Add(Kalem(null, UcretTuru.Rihtim, $"{gemi.Ad} - Rıhtım, gecikme ({sonuc.GecikmeGunu} gün x{sonuc.Carpan:0.##})", sonuc.GecikmeGunu, sonuc.GecikmeUcreti));
+            talep.Kalemler.Add(Kalem(null, UcretTuru.Rihtim, $"{gemi.Ad} - Rıhtım, ücret farkı", 1, borc.Kalan));
+        }
+        else
+        {
+            RihtimKalemleriniEkle(talep, gemi.Ad, borc.Ucret);
         }
 
         _talepler.Ekle(talep);
@@ -105,8 +134,22 @@ public class OdemeTalebiServisi
         return talep;
     }
 
-    public void IptalEt(int talepId)
+    private static void RihtimKalemleriniEkle(OdemeTalebi talep, string gemiAdi, RihtimUcretiSonucu ucret)
     {
+        if (ucret.BosaltmaGunu > 0)
+        {
+            talep.Kalemler.Add(Kalem(null, UcretTuru.Rihtim, $"{gemiAdi} - Rıhtım, boşaltma ({ucret.BosaltmaGunu} gün)", ucret.BosaltmaGunu, ucret.BosaltmaUcreti));
+        }
+        if (ucret.GecikmeGunu > 0)
+        {
+            talep.Kalemler.Add(Kalem(null, UcretTuru.Rihtim, $"{gemiAdi} - Rıhtım, gecikme ({ucret.GecikmeGunu} gün x{ucret.Carpan:0.##})", ucret.GecikmeGunu, ucret.GecikmeUcreti));
+        }
+    }
+
+    public void IptalEt(Kullanici yapan, int talepId)
+    {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.TalepCikarabilir(yapan.Rol));
+
         OdemeTalebi talep = _talepler.DetayliGetir(talepId)
             ?? throw new InvalidOperationException("Ödeme talebi bulunamadı.");
 

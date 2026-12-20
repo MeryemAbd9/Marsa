@@ -7,7 +7,7 @@ namespace Marsa.VeriErisim.Depolar;
 /// <summary>
 /// Ödeme taleplerine özel işlemler.
 /// </summary>
-public class OdemeTalebiRepository : Repository<OdemeTalebi>
+public class OdemeTalebiRepository : Repository<OdemeTalebi>, IOdemeTalebiRepository
 {
     public OdemeTalebiRepository(MarsaDbContext db) : base(db)
     {
@@ -39,8 +39,8 @@ public class OdemeTalebiRepository : Repository<OdemeTalebi>
         return _tablo.Count(t => t.DuzenlemeTarihi.Year == yil);
     }
 
-    public bool GemininBekleyenTalebiVarMi(int gemiId)
+    public List<OdemeTalebi> GemininTalepleri(int gemiId)
     {
-        return _tablo.Any(t => t.GemiId == gemiId && t.Durum == OdemeTalebiDurumu.Bekliyor);
+        return _tablo.Where(t => t.GemiId == gemiId).ToList();
     }
 }

@@ -36,6 +36,23 @@ public static class Sekiller
         return font;
     }
 
+    /// <summary>Renkli, yuvarlak durum etiketi çizer (alanın solunda, dikey ortada).</summary>
+    public static void DurumEtiketiCiz(Graphics g, string metin, Font font, Color renk, Rectangle alan, float olcek)
+    {
+        int genislik = Math.Min(alan.Width, YaziGenisligi(g, metin, font) + (int)(20 * olcek));
+        int yukseklik = (int)(22 * olcek);
+        var etiket = new Rectangle(alan.X, alan.Y + (alan.Height - yukseklik) / 2, genislik, yukseklik);
+
+        using GraphicsPath yol = YuvarlakDikdortgen(etiket, yukseklik / 2);
+        using var firca = new SolidBrush(Color.FromArgb(45, renk));
+        using var kalem = new Pen(Color.FromArgb(200, renk));
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.FillPath(firca, yol);
+        g.DrawPath(kalem, yol);
+        TextRenderer.DrawText(g, metin, font, etiket, renk,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+    }
+
     /// <summary>Yazının tek satırda kapladığı genişlik (piksel).</summary>
     public static int YaziGenisligi(Graphics g, string metin, Font font) =>
         TextRenderer.MeasureText(g, metin, font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;

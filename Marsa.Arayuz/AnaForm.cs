@@ -21,6 +21,7 @@ public class AnaForm : Form
     private Label _lblSayfaBasligi = null!;
     private Label _lblHata = null!;
     private Panel _anaSayfa = null!;
+    private GemilerSayfasi? _gemilerSayfasi;
     private TableLayoutPanel _hazirlananSayfa = null!;
     private TableLayoutPanel _kartAlani = null!;
     private LimanDetayKarti _limanDetayKarti = null!;
@@ -46,6 +47,7 @@ public class AnaForm : Form
         // Dock sırası: son eklenen önce yerleşir. Menü tüm yüksekliği, içerik kalan yeri alır.
         HazirlananSayfayiOlustur();
         AnaSayfayiOlustur();
+        GemilerSayfasiniOlustur();
         UstCubuguOlustur();
         YanMenuyuOlustur();
 
@@ -78,6 +80,16 @@ public class AnaForm : Form
         var lblBilgi = YeniEtiket("Bu ekran hazırlanıyor", 12f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.TopCenter);
         lblBilgi.Dock = DockStyle.Fill;
         _hazirlananSayfa.Controls.Add(lblBilgi, 0, 1);
+    }
+
+    // Sayfa sadece menüsünde "Gemiler" olan roller için kurulur
+    private void GemilerSayfasiniOlustur()
+    {
+        if (MenuYetkileri.SayfalariGetir(_kullanici.Rol).Contains(MenuSayfasi.Gemiler))
+        {
+            _gemilerSayfasi = new GemilerSayfasi(_servisler, _kullanici) { Dock = DockStyle.Fill, Visible = false };
+            Controls.Add(_gemilerSayfasi);
+        }
     }
 
     // Ana sayfa: üstte karşılama banner'ı, ortada istatistik kartları ve liman detayları, altta liman durumu ve son işlemler
@@ -416,8 +428,18 @@ public class AnaForm : Form
             KartlariYenile();
         }
 
+        bool gemilerMi = sayfa == MenuSayfasi.Gemiler;
+        if (gemilerMi)
+        {
+            _gemilerSayfasi!.Yenile();
+        }
+
         _anaSayfa.Visible = anaSayfaMi;
-        _hazirlananSayfa.Visible = !anaSayfaMi;
+        if (_gemilerSayfasi != null)
+        {
+            _gemilerSayfasi.Visible = gemilerMi;
+        }
+        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi;
     }
 
     private MenuOgesi YeniMenuOgesi(string ad, string ikon, int y)

@@ -40,17 +40,19 @@ public class ServisKurulumu
         var gemiler = new Repository<Gemi>(db);
         var kullanicilar = new Repository<Kullanici>(db);
         var makbuzlar = new Repository<Makbuz>(db);
+        var rihtimlar = new Repository<Rihtim>(db);
+        var acenteler = new Repository<Acente>(db);
 
         AyarServisi = new AyarServisi(new Repository<Ayar>(db));
         UcretServisi = new UcretServisi(araclar, gemiler, new Repository<Tarife>(db), AyarServisi);
         OdemeTalebiServisi = new OdemeTalebiServisi(talepler, araclar, gemiler, UcretServisi);
         MakbuzServisi = new MakbuzServisi(makbuzlar, talepler);
         AracServisi = new AracServisi(araclar, AyarServisi);
-        GemiServisi = new GemiServisi(gemiler);
-        TanimServisi = new TanimServisi(new Repository<Tuccar>(db), new Repository<Acente>(db));
+        GemiServisi = new GemiServisi(gemiler, rihtimlar, acenteler, OdemeTalebiServisi);
+        TanimServisi = new TanimServisi(new Repository<Tuccar>(db), acenteler);
         KullaniciServisi = new KullaniciServisi(kullanicilar);
         GirisServisi = new GirisServisi(kullanicilar);
         OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar,
-            new Repository<Rihtim>(db), new Repository<OdemeTalebiKalemi>(db));
+            rihtimlar, new Repository<OdemeTalebiKalemi>(db));
     }
 }
