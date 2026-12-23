@@ -17,4 +17,7 @@ public class SahteOdemeTalebiRepository : SahteRepository<OdemeTalebi>, IOdemeTa
     public int YilIcindekiSayi(int yil) => TumunuGetir().Count(t => t.DuzenlemeTarihi.Year == yil);
 
     public List<OdemeTalebi> GemininTalepleri(int gemiId) => TumunuGetir().Where(t => t.GemiId == gemiId).ToList();
+
+    public List<OdemeTalebi> AracinTalepleri(int aracId) =>
+        TumunuGetir().Where(t => t.Kalemler.Any(k => k.AracId == aracId)).ToList();
 }

@@ -1,5 +1,6 @@
 ﻿using Marsa.IsMantigi.Hesaplama;
 using Marsa.VeriErisim.Depolar;
+using Marsa.VeriErisim.Sabitler;
 using Marsa.VeriErisim.Varliklar;
 
 namespace Marsa.IsMantigi.Servisler;
@@ -9,12 +10,12 @@ namespace Marsa.IsMantigi.Servisler;
 /// </summary>
 public class UcretServisi
 {
-    private readonly AracRepository _araclar;
+    private readonly IAracRepository _araclar;
     private readonly IRepository<Gemi> _gemiler;
     private readonly IRepository<Tarife> _tarifeler;
     private readonly AyarServisi _ayarServisi;
 
-    public UcretServisi(AracRepository araclar, IRepository<Gemi> gemiler, IRepository<Tarife> tarifeler, AyarServisi ayarServisi)
+    public UcretServisi(IAracRepository araclar, IRepository<Gemi> gemiler, IRepository<Tarife> tarifeler, AyarServisi ayarServisi)
     {
         _araclar = araclar;
         _gemiler = gemiler;
@@ -40,6 +41,15 @@ public class UcretServisi
         var hesaplayici = new AracUcretiHesaplayici(_ayarServisi.AracAyarlari(), gecerliTarifeler);
 
         return hesaplayici.Hesapla(arac.AgirlikTon, arac.BosaltmaYontemi, arac.DegerUsd, arac.SahaGirisZamani, cikis);
+    }
+
+    /// <summary>
+    /// Araç verilen anda azami saha gününü (180) geçtiyse true. Geçen araç için talep, ödeme ve çıkış yapılmaz; sadece limana devredilir.
+    /// </summary>
+    public bool AzamiSureGectiMi(Arac arac, DateTime zaman)
+    {
+        int azamiGun = (int)_ayarServisi.Getir(AyarAnahtarlari.AzamiSahaGunu);
+        return GunHesabi.TamGunSayisi(arac.SahaGirisZamani, zaman) > azamiGun;
     }
 
     public RihtimUcretiSonucu RihtimUcretiHesapla(int gemiId, DateTime? ayrilisZamani = null)

@@ -33,10 +33,11 @@ public class GemiTestOrtami
         ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.TripleCarpani, Deger = 3 });
         ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.TripleGunEsigi, Deger = 5 });
 
-        // Gemi işlemleri araç deposunu ve tarifeleri kullanmaz
-        var ucretServisi = new UcretServisi(null!, Gemiler, new SahteRepository<Tarife>(), new AyarServisi(ayarlar));
-        TalepServisi = new OdemeTalebiServisi(Talepler, null!, Gemiler, ucretServisi);
-        MakbuzServisi = new MakbuzServisi(new SahteRepository<Makbuz>(), Talepler);
+        // Gemi işlemleri araçları ve tarifeleri kullanmaz; boş depolar yeterli
+        var araclar = new SahteAracRepository();
+        var ucretServisi = new UcretServisi(araclar, Gemiler, new SahteRepository<Tarife>(), new AyarServisi(ayarlar));
+        TalepServisi = new OdemeTalebiServisi(Talepler, araclar, Gemiler, ucretServisi);
+        MakbuzServisi = new MakbuzServisi(new SahteRepository<Makbuz>(), Talepler, araclar, ucretServisi);
         Servis = new GemiServisi(Gemiler, rihtimlar, Acenteler, TalepServisi);
     }
 

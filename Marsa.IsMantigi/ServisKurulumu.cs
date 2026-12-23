@@ -46,10 +46,12 @@ public class ServisKurulumu
         AyarServisi = new AyarServisi(new Repository<Ayar>(db));
         UcretServisi = new UcretServisi(araclar, gemiler, new Repository<Tarife>(db), AyarServisi);
         OdemeTalebiServisi = new OdemeTalebiServisi(talepler, araclar, gemiler, UcretServisi);
-        MakbuzServisi = new MakbuzServisi(makbuzlar, talepler);
-        AracServisi = new AracServisi(araclar, AyarServisi);
+        var tuccarlar = new Repository<Tuccar>(db);
+
+        MakbuzServisi = new MakbuzServisi(makbuzlar, talepler, araclar, UcretServisi);
+        AracServisi = new AracServisi(araclar, gemiler, tuccarlar, UcretServisi, OdemeTalebiServisi);
         GemiServisi = new GemiServisi(gemiler, rihtimlar, acenteler, OdemeTalebiServisi);
-        TanimServisi = new TanimServisi(new Repository<Tuccar>(db), acenteler);
+        TanimServisi = new TanimServisi(tuccarlar, acenteler);
         KullaniciServisi = new KullaniciServisi(kullanicilar);
         GirisServisi = new GirisServisi(kullanicilar);
         OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar,

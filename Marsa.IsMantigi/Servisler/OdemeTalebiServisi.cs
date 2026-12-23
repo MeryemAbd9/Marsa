@@ -12,11 +12,11 @@ namespace Marsa.IsMantigi.Servisler;
 public class OdemeTalebiServisi
 {
     private readonly IOdemeTalebiRepository _talepler;
-    private readonly AracRepository _araclar;
+    private readonly IAracRepository _araclar;
     private readonly IRepository<Gemi> _gemiler;
     private readonly UcretServisi _ucretServisi;
 
-    public OdemeTalebiServisi(IOdemeTalebiRepository talepler, AracRepository araclar, IRepository<Gemi> gemiler, UcretServisi ucretServisi)
+    public OdemeTalebiServisi(IOdemeTalebiRepository talepler, IAracRepository araclar, IRepository<Gemi> gemiler, UcretServisi ucretServisi)
     {
         _talepler = talepler;
         _araclar = araclar;
@@ -24,28 +24,110 @@ public class OdemeTalebiServisi
         _ucretServisi = ucretServisi;
     }
 
-    public OdemeTalebi AracIcinOlustur(string sasiNo, int duzenleyenKullaniciId)
+    /// <summary>
+    /// Aracın ücreti için talep çıkarır. Araç daha önce ödendiyse (çıkışı gecikti) sadece fark istenir.
+    /// </summary>
+    public OdemeTalebi AracIcinOlustur(Kullanici yapan, string sasiNo)
     {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.TalepCikarabilir(yapan.Rol));
+
         Arac arac = _araclar.SasiNoIleBul(sasiNo)
             ?? throw new InvalidOperationException($"'{sasiNo}' şasi numaralı araç bulunamadı.");
 
-        if (arac.Durum != AracDurumu.Sahada)
+        switch (arac.Durum)
         {
-            throw new InvalidOperationException($"Bu araç için ödeme talebi çıkarılamaz. Durum: {arac.Durum}");
+            case AracDurumu.OdemeTalebiCikarildi:
+                throw new InvalidOperationException("Bu araç için bekleyen bir ödeme talebi var. Süresi geçtiyse önce iptal edin.");
+            case AracDurumu.Cikti:
+                throw new InvalidOperationException("Çıkış yapmış araç için talep çıkarılamaz.");
+            case AracDurumu.LimanaDevredildi:
+                throw new InvalidOperationException("Limana devredilmiş araç için talep çıkarılamaz.");
         }
 
         DateTime simdi = DateTime.Now;
-        AracUcretiSonucu sonuc = _ucretServisi.AracUcretiHesapla(arac.SasiNo, simdi);
+
+        if (_ucretServisi.AzamiSureGectiMi(arac, simdi))
+        {
+            throw new InvalidOperationException("Araç azami saha süresini geçti. Talep çıkarılamaz; araç limana devredilmelidir.");
+        }
+
+        AracBorcu borc = AracBorcuHesapla(arac.Id, simdi);
+        AracUcretiSonucu sonuc = borc.Ucret;
+
+        if (borc.Odenen > 0 && borc.Kalan == 0)
+        {
+            throw new InvalidOperationException("Bu aracın ödenecek ücret farkı yok.");
+        }
 
         var talep = new OdemeTalebi
         {
             TalepNo = YeniTalepNo(simdi.Year),
             DuzenlemeTarihi = simdi,
             TuccarId = arac.TuccarId,
-            DuzenleyenKullaniciId = duzenleyenKullaniciId,
-            ToplamUsd = sonuc.Toplam
+            DuzenleyenKullaniciId = yapan.Id,
+            ToplamUsd = borc.Odenen > 0 ? borc.Kalan : sonuc.Toplam
         };
 
+        if (borc.Odenen > 0)
+        {
+            // Ödemeden sonra geçen günlerin ardiyesi
+            talep.Kalemler.Add(Kalem(arac.Id, UcretTuru.Ardiye, $"{arac.SasiNo} - Ödemeden sonraki ardiye (ücret farkı)", 1, borc.Kalan));
+        }
+        else
+        {
+            AracKalemleriniEkle(talep, arac, sonuc);
+        }
+
+        _talepler.Ekle(talep);
+
+        arac.Durum = AracDurumu.OdemeTalebiCikarildi;
+        _araclar.Guncelle(arac);
+
+        return talep;
+    }
+
+    /// <summary>Aracın verilen andaki ücretini, ödediğini ve bekleyen talebini bulur.</summary>
+    public AracBorcu AracBorcuHesapla(int aracId, DateTime zaman)
+    {
+        Arac arac = _araclar.IdIleGetir(aracId)
+            ?? throw new InvalidOperationException("Araç bulunamadı.");
+
+        List<OdemeTalebi> talepler = _talepler.AracinTalepleri(aracId);
+
+        return new AracBorcu(
+            _ucretServisi.AracUcretiHesapla(arac.SasiNo, zaman),
+            OdenenTutar(aracId, talepler),
+            talepler.FirstOrDefault(t => t.Durum == OdemeTalebiDurumu.Bekliyor));
+    }
+
+    /// <summary>İptal edilen talepler geçerli sayılmaz.</summary>
+    public bool AracinGecerliTalebiVarMi(int aracId)
+    {
+        return _talepler.AracinTalepleri(aracId).Any(t => t.Durum != OdemeTalebiDurumu.IptalEdildi);
+    }
+
+    /// <summary>Aracın ödenmiş en son talebinin düzenlenme zamanı (ödenmiş talep yoksa en küçük tarih).</summary>
+    public DateTime AracinSonOdenenTalepZamani(int aracId)
+    {
+        return _talepler.AracinTalepleri(aracId)
+            .Where(t => t.Durum == OdemeTalebiDurumu.Odendi)
+            .Select(t => t.DuzenlemeTarihi)
+            .DefaultIfEmpty(DateTime.MinValue)
+            .Max();
+    }
+
+    // Ödenmiş taleplerde bu araca ait kalemlerin toplamı (tavan indirimi eksi olarak dahil)
+    private static decimal OdenenTutar(int aracId, List<OdemeTalebi> talepler)
+    {
+        return talepler
+            .Where(t => t.Durum == OdemeTalebiDurumu.Odendi)
+            .SelectMany(t => t.Kalemler)
+            .Where(k => k.AracId == aracId)
+            .Sum(k => k.TutarUsd);
+    }
+
+    private static void AracKalemleriniEkle(OdemeTalebi talep, Arac arac, AracUcretiSonucu sonuc)
+    {
         if (sonuc.BosaltmaUcreti > 0)
         {
             talep.Kalemler.Add(Kalem(arac.Id, UcretTuru.Bosaltma, $"{arac.SasiNo} - Mekanizmayla boşaltma", 1, sonuc.BosaltmaUcreti));
@@ -62,13 +144,6 @@ public class OdemeTalebiServisi
         {
             talep.Kalemler.Add(Kalem(arac.Id, UcretTuru.TavanIndirimi, $"{arac.SasiNo} - Değer tavanı indirimi", 1, sonuc.Toplam - sonuc.HesaplananToplam));
         }
-
-        _talepler.Ekle(talep);
-
-        arac.Durum = AracDurumu.OdemeTalebiCikarildi;
-        _araclar.Guncelle(arac);
-
-        return talep;
     }
 
     /// <summary>Geminin verilen andaki rıhtım ücretini, ödediğini ve bekleyen talebini bulur.</summary>
@@ -159,16 +234,32 @@ public class OdemeTalebiServisi
         }
 
         talep.Durum = OdemeTalebiDurumu.IptalEdildi;
+        _talepler.Guncelle(talep);
 
-        foreach (OdemeTalebiKalemi kalem in talep.Kalemler)
+        // Araç talepten önceki durumuna döner: hiç ödemesi yoksa Sahada, daha önce ödendiyse (fark talebi) Ödendi.
+        // Başka duruma geçmiş araca (çıkmış, devredilmiş) dokunulmaz.
+        foreach (int aracId in TalepAraclari(talep))
         {
-            if (kalem.Arac != null)
+            Arac? arac = _araclar.IdIleGetir(aracId);
+
+            if (arac?.Durum == AracDurumu.OdemeTalebiCikarildi)
             {
-                kalem.Arac.Durum = AracDurumu.Sahada;
+                arac.Durum = OdenenTutar(aracId, _talepler.AracinTalepleri(aracId)) > 0
+                    ? AracDurumu.Odendi
+                    : AracDurumu.Sahada;
+                _araclar.Guncelle(arac);
             }
         }
+    }
 
-        _talepler.Guncelle(talep);
+    /// <summary>Talebin kalemlerinde geçen araçların Id'leri (her araç bir kez).</summary>
+    public static List<int> TalepAraclari(OdemeTalebi talep)
+    {
+        return talep.Kalemler
+            .Where(k => k.AracId != null)
+            .Select(k => k.AracId!.Value)
+            .Distinct()
+            .ToList();
     }
 
     private string YeniTalepNo(int yil)

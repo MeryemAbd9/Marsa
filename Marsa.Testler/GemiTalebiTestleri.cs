@@ -38,7 +38,7 @@ public class GemiTalebiTestleri
         Assert.Equal(GemiAsamasi.OdemeBekliyor, _ortam.Asama(gemi));
         Assert.Throws<InvalidOperationException>(() => Ayril(gemi));
 
-        _ortam.MakbuzServisi.OdemeAl(talep.Id, Mudur.Id);
+        _ortam.MakbuzServisi.OdemeAl(Mudur, talep.Id);
         Assert.Equal(GemiAsamasi.AyrilisaHazir, _ortam.Asama(gemi));
 
         Ayril(gemi);
@@ -93,7 +93,7 @@ public class GemiTalebiTestleri
         Assert.Equal(360, Assert.Single(fark.Kalemler).TutarUsd);
         Assert.Throws<InvalidOperationException>(() => Ayril(gemi));
 
-        _ortam.MakbuzServisi.OdemeAl(fark.Id, Mudur.Id);
+        _ortam.MakbuzServisi.OdemeAl(Mudur, fark.Id);
         Ayril(gemi);
     }
 

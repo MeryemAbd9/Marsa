@@ -14,4 +14,7 @@ public interface IOdemeTalebiRepository : IRepository<OdemeTalebi>
     int YilIcindekiSayi(int yil);
 
     List<OdemeTalebi> GemininTalepleri(int gemiId);
+
+    /// <summary>Kalemlerinde bu aracın geçtiği talepler (kalemleriyle birlikte).</summary>
+    List<OdemeTalebi> AracinTalepleri(int aracId);
 }

@@ -43,4 +43,12 @@ public class OdemeTalebiRepository : Repository<OdemeTalebi>, IOdemeTalebiReposi
     {
         return _tablo.Where(t => t.GemiId == gemiId).ToList();
     }
+
+    public List<OdemeTalebi> AracinTalepleri(int aracId)
+    {
+        return _tablo
+            .Include(t => t.Kalemler)
+            .Where(t => t.Kalemler.Any(k => k.AracId == aracId))
+            .ToList();
+    }
 }

@@ -61,7 +61,8 @@ public class AracUcretiTestleri
         Assert.Equal(42.7m, sonuc.GarajUcreti);
     }
 
-    private static List<Tarife> OrnekTarifeler()
+    /// <summary>Örnek (gerçek olmayan) tarifeler. Araç servis testleri de kullanır.</summary>
+    public static List<Tarife> OrnekTarifeler()
     {
         return new List<Tarife>
         {
