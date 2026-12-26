@@ -1,4 +1,5 @@
 using System.Globalization;
+using Marsa.Arayuz.DxEkranlar;
 using Marsa.Arayuz.Kontroller;
 using Marsa.IsMantigi;
 using Marsa.IsMantigi.Guvenlik;
@@ -22,6 +23,7 @@ public class AnaForm : Form
     private Label _lblHata = null!;
     private Panel _anaSayfa = null!;
     private GemilerSayfasi? _gemilerSayfasi;
+    private UcretlerSayfasi? _ucretlerSayfasi;
     private TableLayoutPanel _hazirlananSayfa = null!;
     private TableLayoutPanel _kartAlani = null!;
     private LimanDetayKarti _limanDetayKarti = null!;
@@ -48,6 +50,7 @@ public class AnaForm : Form
         HazirlananSayfayiOlustur();
         AnaSayfayiOlustur();
         GemilerSayfasiniOlustur();
+        UcretlerSayfasiniOlustur();
         UstCubuguOlustur();
         YanMenuyuOlustur();
 
@@ -89,6 +92,18 @@ public class AnaForm : Form
         {
             _gemilerSayfasi = new GemilerSayfasi(_servisler, _kullanici) { Dock = DockStyle.Fill, Visible = false };
             Controls.Add(_gemilerSayfasi);
+        }
+    }
+
+    // DevExpress kullanan sayfa; menüsünde "Ücretler" olmayan rol için null gelir
+    private void UcretlerSayfasiniOlustur()
+    {
+        _ucretlerSayfasi = DxSayfalari.UcretlerSayfasiOlustur(_servisler, _kullanici);
+        if (_ucretlerSayfasi != null)
+        {
+            _ucretlerSayfasi.Dock = DockStyle.Fill;
+            _ucretlerSayfasi.Visible = false;
+            Controls.Add(_ucretlerSayfasi);
         }
     }
 
@@ -434,12 +449,22 @@ public class AnaForm : Form
             _gemilerSayfasi!.Yenile();
         }
 
+        bool ucretlerMi = sayfa == MenuSayfasi.Ucretler;
+        if (ucretlerMi)
+        {
+            _ucretlerSayfasi!.Yenile();
+        }
+
         _anaSayfa.Visible = anaSayfaMi;
         if (_gemilerSayfasi != null)
         {
             _gemilerSayfasi.Visible = gemilerMi;
         }
-        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi;
+        if (_ucretlerSayfasi != null)
+        {
+            _ucretlerSayfasi.Visible = ucretlerMi;
+        }
+        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !ucretlerMi;
     }
 
     private MenuOgesi YeniMenuOgesi(string ad, string ikon, int y)

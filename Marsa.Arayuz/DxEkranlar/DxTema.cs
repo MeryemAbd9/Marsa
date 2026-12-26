@@ -1,0 +1,121 @@
+using DevExpress.LookAndFeel;
+using DevExpress.Utils;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Columns;
+using DevExpress.XtraGrid.Views.Grid;
+using Marsa.Arayuz.Kontroller;
+
+namespace Marsa.Arayuz.DxEkranlar;
+
+/// <summary>
+/// DevExpress GridControl'lerini uygulamanın koyu temasıyla boyar.
+/// Genel skin KULLANILMAZ: renkler sadece verilen kontrole uygulanır, diğer ekranlar etkilenmez.
+/// </summary>
+public static class DxTema
+{
+    /// <summary>
+    /// Salt okunur, tek satır seçilen, koyu temalı bir grid hazırlar.
+    /// Filtre satırı, gruplama, sütun menüsü ve arama paneli kapalıdır (filtreler sayfanın üstündedir).
+    /// </summary>
+    public static (GridControl Grid, GridView Gorunum) YeniGrid(int dpi, float yaziBoyutu = 9.5f)
+    {
+        int S(int deger) => (int)Math.Round(deger * dpi / 96f);
+
+        var grid = new GridControl { Dock = DockStyle.Fill };
+        var gorunum = new GridView(grid);
+        grid.MainView = gorunum;
+        grid.ViewCollection.Add(gorunum);
+
+        // Sadece bu kontrol için düz (skinsiz) görünüm: verdiğimiz renkler aynen uygulanır
+        grid.LookAndFeel.UseDefaultLookAndFeel = false;
+        grid.LookAndFeel.UseWindowsXPTheme = false;
+        grid.LookAndFeel.Style = LookAndFeelStyle.Flat;
+
+        // Davranış: salt okunur, tek satır
+        gorunum.OptionsBehavior.Editable = false;
+        gorunum.OptionsBehavior.ReadOnly = true;
+        gorunum.OptionsSelection.MultiSelect = false;
+        gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
+        gorunum.OptionsSelection.EnableAppearanceHideSelection = false;
+        gorunum.FocusRectStyle = DrawFocusRectStyle.None;
+
+        // Kullanıcının değiştiremeyeceği sade tablo
+        gorunum.OptionsView.ShowGroupPanel = false;
+        gorunum.OptionsView.ShowIndicator = false;
+        gorunum.OptionsView.ShowAutoFilterRow = false;
+        gorunum.OptionsView.ShowVerticalLines = DefaultBoolean.False;
+        gorunum.OptionsView.ShowHorizontalLines = DefaultBoolean.True;
+        gorunum.OptionsView.EnableAppearanceEvenRow = false;
+        gorunum.OptionsView.EnableAppearanceOddRow = false;
+        gorunum.OptionsView.ColumnAutoWidth = true;
+        gorunum.OptionsCustomization.AllowFilter = false;
+        gorunum.OptionsCustomization.AllowGroup = false;
+        gorunum.OptionsCustomization.AllowSort = false;
+        gorunum.OptionsCustomization.AllowColumnMoving = false;
+        gorunum.OptionsCustomization.AllowQuickHideColumns = false;
+        gorunum.OptionsMenu.EnableColumnMenu = false;
+        gorunum.OptionsFind.AllowFindPanel = false;
+        gorunum.BorderStyle = BorderStyles.NoBorder;
+
+        gorunum.RowHeight = S(36);
+        gorunum.ColumnPanelRowHeight = S(32);
+
+        // Düz görünümde hücre yazısı kenara yapışır; sağa yaslı bir sütun (Tutar) ile
+        // yanındaki sola yaslı sütun bitişik görünmesin diye iki yana boşluk verilir
+        int bosluk = S(10);
+        gorunum.UserCellPadding = new Padding(bosluk, 0, bosluk, 0);
+        gorunum.CustomDrawColumnHeader += (s, e) =>
+        {
+            if (e.Column != null)
+            {
+                e.Info.CaptionRect = new Rectangle(e.Bounds.X + bosluk, e.Info.CaptionRect.Y,
+                    e.Bounds.Width - 2 * bosluk, e.Info.CaptionRect.Height);
+            }
+        };
+
+        // Renkler (Tema'dan)
+        var satirFontu = new Font("Segoe UI", yaziBoyutu);
+        var baslikFontu = new Font("Segoe UI Semibold", yaziBoyutu);
+
+        Boya(gorunum.Appearance.Empty, Tema.PanelZemini, Tema.YaziSoluk);
+        Boya(gorunum.Appearance.Row, Tema.PanelZemini, Tema.YaziAna, satirFontu);
+        Boya(gorunum.Appearance.FocusedRow, Tema.AktifMavi, Tema.YaziAna, satirFontu);
+        Boya(gorunum.Appearance.SelectedRow, Tema.AktifMavi, Tema.YaziAna, satirFontu);
+        Boya(gorunum.Appearance.HideSelectionRow, Tema.AktifMavi, Tema.YaziAna, satirFontu);
+        Boya(gorunum.Appearance.HeaderPanel, Tema.Zemin, Tema.YaziSoluk, baslikFontu);
+        gorunum.Appearance.HeaderPanel.BorderColor = Tema.Zemin;
+        gorunum.Appearance.HeaderPanel.Options.UseBorderColor = true;
+        Boya(gorunum.Appearance.HorzLine, Tema.Kenarlik, Tema.Kenarlik);
+        Boya(gorunum.Appearance.VertLine, Tema.PanelZemini, Tema.PanelZemini);
+
+        return (grid, gorunum);
+    }
+
+    /// <summary>Görünür bir sütun ekler. Genişlik, sütunlar arasındaki oran olarak kullanılır.</summary>
+    public static GridColumn SutunEkle(GridView gorunum, string alanAdi, string baslik, int genislik, bool sagaYasli = false)
+    {
+        GridColumn sutun = gorunum.Columns.AddVisible(alanAdi, baslik);
+        sutun.Width = genislik;
+        sutun.OptionsColumn.AllowEdit = false;
+
+        HorzAlignment hiza = sagaYasli ? HorzAlignment.Far : HorzAlignment.Near;
+        sutun.AppearanceCell.TextOptions.HAlignment = hiza;
+        sutun.AppearanceHeader.TextOptions.HAlignment = hiza;
+        sutun.AppearanceCell.TextOptions.Trimming = Trimming.EllipsisCharacter;
+        return sutun;
+    }
+
+    private static void Boya(AppearanceObject gorunus, Color zemin, Color yazi, Font? font = null)
+    {
+        gorunus.BackColor = zemin;
+        gorunus.ForeColor = yazi;
+        gorunus.Options.UseBackColor = true;
+        gorunus.Options.UseForeColor = true;
+        if (font != null)
+        {
+            gorunus.Font = font;
+            gorunus.Options.UseFont = true;
+        }
+    }
+}
