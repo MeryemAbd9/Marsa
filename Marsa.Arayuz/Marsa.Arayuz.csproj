@@ -12,6 +12,29 @@
     <ProjectReference Include="..\Marsa.IsMantigi\Marsa.IsMantigi.csproj" />
   </ItemGroup>
 
+  <!--
+    DevExpress: SADECE bu projede ve sadece DxEkranlar klasöründeki ekranlarda (Ücretler, Araçlar, Raporlar) kullanılır.
+    Kaldırmak için: bu iki bölümü, DxEkranlar klasörünü ve AnaForm'daki DxSayfalari satırlarını silin.
+  -->
+  <PropertyGroup>
+    <DevExpressSurum>26.2.3</DevExpressSurum>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- GridControl: Ücretler ve Araçlar listeleri -->
+    <PackageReference Include="DevExpress.Win.Grid" Version="$(DevExpressSurum)" />
+    <!-- ChartControl: Raporlar grafiği -->
+    <PackageReference Include="DevExpress.Win.Charts" Version="$(DevExpressSurum)" />
+    <!-- XtraReports: makbuz ve rapor yazdırma, PDF -->
+    <PackageReference Include="DevExpress.Win.Reporting" Version="$(DevExpressSurum)" />
+
+    <!--
+      Raporlamanın çektiği DevExpress.Diagram.Core paketi UseWPF=true yapar; WPF de otomatik
+      "using System.IO" satırını kaldırır (Path.Combine bozulur). Satırı geri ekliyoruz.
+    -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="Gorseller\giris_arkaplan.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
