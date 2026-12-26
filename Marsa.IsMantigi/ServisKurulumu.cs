@@ -23,6 +23,7 @@ public class ServisKurulumu
     public KullaniciServisi KullaniciServisi { get; }
     public GirisServisi GirisServisi { get; }
     public OzetServisi OzetServisi { get; }
+    public TahsilatServisi TahsilatServisi { get; }
 
     public ServisKurulumu()
     {
@@ -56,5 +57,7 @@ public class ServisKurulumu
         GirisServisi = new GirisServisi(kullanicilar);
         OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar,
             rihtimlar, new Repository<OdemeTalebiKalemi>(db));
+        TahsilatServisi = new TahsilatServisi(talepler, makbuzlar, araclar, gemiler, tuccarlar, acenteler,
+            kullanicilar, rihtimlar, MakbuzServisi);
     }
 }

@@ -18,6 +18,8 @@ public class SahteOdemeTalebiRepository : SahteRepository<OdemeTalebi>, IOdemeTa
 
     public List<OdemeTalebi> GemininTalepleri(int gemiId) => TumunuGetir().Where(t => t.GemiId == gemiId).ToList();
 
+    public List<OdemeTalebi> KalemleriyleGetir() => TumunuGetir();
+
     public List<OdemeTalebi> AracinTalepleri(int aracId) =>
         TumunuGetir().Where(t => t.Kalemler.Any(k => k.AracId == aracId)).ToList();
 }

@@ -15,17 +15,22 @@ public class AracTestOrtami
     public readonly SahteRepository<Tuccar> Tuccarlar = new();
     public readonly SahteOdemeTalebiRepository Talepler = new();
     public readonly SahteRepository<Makbuz> Makbuzlar = new();
+    public readonly SahteRepository<Acente> Acenteler = new();
+    public readonly SahteRepository<Kullanici> Kullanicilar = new();
+    public readonly SahteRepository<Rihtim> Rihtimlar = new();
 
     public readonly OdemeTalebiServisi TalepServisi;
     public readonly MakbuzServisi MakbuzServisi;
     public readonly AracServisi Servis;
+    public readonly TahsilatServisi TahsilatServisi;
 
-    public readonly Kullanici Mudur = new() { Id = 1, Rol = KullaniciRolu.Mudur };
-    public readonly Kullanici SahaGozetmeni = new() { Id = 2, Rol = KullaniciRolu.SahaGozetmeni };
-    public readonly Kullanici SahaSorumlusu = new() { Id = 3, Rol = KullaniciRolu.SahaSorumlusu };
-    public readonly Kullanici Maliye = new() { Id = 4, Rol = KullaniciRolu.Maliye };
-    public readonly Kullanici RihtimGozetmeni = new() { Id = 5, Rol = KullaniciRolu.RihtimGozetmeni };
-    public readonly Kullanici TuccarA = new() { Id = 6, Rol = KullaniciRolu.Tuccar, TuccarId = 1 };
+    public readonly Kullanici Mudur = new() { Id = 1, AdSoyad = "Örnek Müdür", Rol = KullaniciRolu.Mudur };
+    public readonly Kullanici SahaGozetmeni = new() { Id = 2, AdSoyad = "Örnek Saha Gözetmeni", Rol = KullaniciRolu.SahaGozetmeni };
+    public readonly Kullanici SahaSorumlusu = new() { Id = 3, AdSoyad = "Örnek Saha Sorumlusu", Rol = KullaniciRolu.SahaSorumlusu };
+    public readonly Kullanici Maliye = new() { Id = 4, AdSoyad = "Örnek Maliye", Rol = KullaniciRolu.Maliye };
+    public readonly Kullanici RihtimGozetmeni = new() { Id = 5, AdSoyad = "Örnek Rıhtım Gözetmeni", Rol = KullaniciRolu.RihtimGozetmeni };
+    public readonly Kullanici TuccarA = new() { Id = 6, AdSoyad = "Örnek Tüccar A", Rol = KullaniciRolu.Tuccar, TuccarId = 1 };
+    public readonly Kullanici TuccarB = new() { Id = 7, AdSoyad = "Örnek Tüccar B", Rol = KullaniciRolu.Tuccar, TuccarId = 2 };
 
     /// <summary>Limanda duran gemi (400 gün önce yanaştı, böylece 180 günü geçen araçlar da kaydedilebilir).</summary>
     public const int DuranGemiId = 1;
@@ -36,14 +41,27 @@ public class AracTestOrtami
     public AracTestOrtami()
     {
         DateTime simdi = DateTime.Now;
-        Gemiler.Ekle(new Gemi { Id = DuranGemiId, Ad = "ÖRNEK-1", SeferNo = "S-1", YanasmaZamani = simdi.AddDays(-400) });
+        Rihtimlar.Ekle(new Rihtim { Id = 1, Numara = 9 });
+        Rihtimlar.Ekle(new Rihtim { Id = 2, Numara = 14 });
+        Acenteler.Ekle(new Acente { Id = 1, Ad = "Örnek Acente", Telefon = "000 000 00 00" });
+
         Gemiler.Ekle(new Gemi
         {
-            Id = AyrilanGemiId, Ad = "ÖRNEK-2", SeferNo = "S-2",
+            Id = DuranGemiId, Ad = "ÖRNEK-1", SeferNo = "S-1", RihtimId = 1, AcenteId = 1,
+            YanasmaZamani = simdi.AddDays(-400)
+        });
+        Gemiler.Ekle(new Gemi
+        {
+            Id = AyrilanGemiId, Ad = "ÖRNEK-2", SeferNo = "S-2", RihtimId = 2, AcenteId = 1,
             YanasmaZamani = simdi.AddDays(-30), BosaltmaBitisZamani = simdi.AddDays(-25), AyrilisZamani = simdi.AddDays(-20)
         });
         Tuccarlar.Ekle(new Tuccar { Id = 1, AdSoyad = "Örnek Tüccar A" });
         Tuccarlar.Ekle(new Tuccar { Id = 2, AdSoyad = "Örnek Tüccar B" });
+
+        foreach (Kullanici kullanici in new[] { Mudur, SahaGozetmeni, SahaSorumlusu, Maliye, RihtimGozetmeni, TuccarA, TuccarB })
+        {
+            Kullanicilar.Ekle(kullanici);
+        }
 
         var ayarlar = new SahteRepository<Ayar>();
         ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.MuafiyetGunu, Deger = 10 });
@@ -61,6 +79,35 @@ public class AracTestOrtami
         TalepServisi = new OdemeTalebiServisi(Talepler, Araclar, Gemiler, ucretServisi);
         MakbuzServisi = new MakbuzServisi(Makbuzlar, Talepler, Araclar, ucretServisi);
         Servis = new AracServisi(Araclar, Gemiler, Tuccarlar, ucretServisi, TalepServisi);
+        TahsilatServisi = new TahsilatServisi(Talepler, Makbuzlar, Araclar, Gemiler, Tuccarlar, Acenteler,
+            Kullanicilar, Rihtimlar, MakbuzServisi);
+    }
+
+    /// <summary>
+    /// Ayrılmış gemi için rıhtım ücreti talebi ekler (rıhtım ayarları gerekmesin diye doğrudan depoya).
+    /// 4 gün x 60 + 3 gün x 120 = 600 USD.
+    /// </summary>
+    public OdemeTalebi GemiTalebiEkle()
+    {
+        var talep = new OdemeTalebi
+        {
+            TalepNo = $"OT-{DateTime.Now.Year}-09000",
+            DuzenlemeTarihi = DateTime.Now.AddDays(-3),
+            GemiId = AyrilanGemiId,
+            AcenteId = 1,
+            DuzenleyenKullaniciId = SahaSorumlusu.Id,
+            ToplamUsd = 600
+        };
+        talep.Kalemler.Add(new OdemeTalebiKalemi
+        {
+            UcretTuru = UcretTuru.Rihtim, Aciklama = "ÖRNEK-2 - Rıhtım, boşaltma (4 gün)", Miktar = 4, BirimFiyatUsd = 60, TutarUsd = 240
+        });
+        talep.Kalemler.Add(new OdemeTalebiKalemi
+        {
+            UcretTuru = UcretTuru.Rihtim, Aciklama = "ÖRNEK-2 - Rıhtım, gecikme (3 gün x2)", Miktar = 3, BirimFiyatUsd = 120, TutarUsd = 360
+        });
+        Talepler.Ekle(talep);
+        return talep;
     }
 
     /// <summary>

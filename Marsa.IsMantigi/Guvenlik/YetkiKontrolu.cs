@@ -31,6 +31,14 @@ public static class YetkiKontrolu
     public static bool OdemeAlabilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Maliye or KullaniciRolu.Mudur;
 
+    /// <summary>Ödeme talepleri listesi ve detayı. Tüccar sadece kendi taleplerini görür.</summary>
+    public static bool UcretleriGorebilir(KullaniciRolu rol) =>
+        rol is KullaniciRolu.SahaSorumlusu or KullaniciRolu.Maliye or KullaniciRolu.Mudur or KullaniciRolu.Tuccar;
+
+    /// <summary>Makbuz listesi, önizleme ve PDF. Tüccar sadece kendi makbuzlarını görür.</summary>
+    public static bool MakbuzlariGorebilir(KullaniciRolu rol) =>
+        rol is KullaniciRolu.Maliye or KullaniciRolu.Mudur or KullaniciRolu.Tuccar;
+
     /// <summary>180 günü geçen aracı limana devretme.</summary>
     public static bool LimanaDevredebilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Mudur;

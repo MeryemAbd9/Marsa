@@ -34,21 +34,14 @@ public class MakbuzServisi
         OdemeTalebi talep = _talepler.DetayliGetir(talepId)
             ?? throw new InvalidOperationException("Ödeme talebi bulunamadı.");
 
-        switch (talep.Durum)
-        {
-            case OdemeTalebiDurumu.IptalEdildi:
-                throw new InvalidOperationException("İptal edilmiş talep ödenemez.");
-            case OdemeTalebiDurumu.Odendi:
-                throw new InvalidOperationException("Bu talep zaten ödendi.");
-        }
-
         DateTime simdi = DateTime.Now;
-        List<Arac> araclar = TalebinAraclari(talep);
-
-        if (talep.TuccarId != null)
+        string? engel = OdemeEngeli(talep, simdi);
+        if (engel != null)
         {
-            AracTalebiniKontrolEt(talep, araclar, simdi);
+            throw new InvalidOperationException(engel);
         }
+
+        List<Arac> araclar = TalebinAraclari(talep);
 
         var makbuz = new Makbuz
         {
@@ -73,25 +66,43 @@ public class MakbuzServisi
         return makbuz;
     }
 
-    // Araç talebi: sadece düzenlendiği gün, araç talep durumunda ve 180 günü geçmemiş olmalı
-    private void AracTalebiniKontrolEt(OdemeTalebi talep, List<Arac> araclar, DateTime simdi)
+    /// <summary>
+    /// Talep şu an ödenebiliyorsa null, ödenemiyorsa nedenini verir. OdemeAl ve ekrandaki "Ödeme al" düğmesi aynı kuralı kullanır.
+    /// Araç talebi: sadece düzenlendiği gün geçerli, araç talep durumunda ve 180 günü geçmemiş olmalı.
+    /// </summary>
+    internal string? OdemeEngeli(OdemeTalebi talep, DateTime simdi)
     {
-        if (talep.DuzenlemeTarihi.Date != simdi.Date)
+        switch (talep.Durum)
         {
-            throw new InvalidOperationException("Talebin süresi doldu (araç talebi sadece çıkarıldığı gün geçerlidir). Lütfen iptal edip yeni talep çıkarın.");
+            case OdemeTalebiDurumu.IptalEdildi:
+                return "İptal edilmiş talep ödenemez.";
+            case OdemeTalebiDurumu.Odendi:
+                return "Bu talep zaten ödendi.";
         }
 
-        foreach (Arac arac in araclar)
+        if (talep.TuccarId == null)
+        {
+            return null;
+        }
+
+        if (talep.DuzenlemeTarihi.Date != simdi.Date)
+        {
+            return "Talebin süresi doldu (araç talebi sadece çıkarıldığı gün geçerlidir). Lütfen iptal edip yeni talep çıkarın.";
+        }
+
+        foreach (Arac arac in TalebinAraclari(talep))
         {
             if (arac.Durum != AracDurumu.OdemeTalebiCikarildi)
             {
-                throw new InvalidOperationException($"{arac.SasiNo} şasi numaralı araç ödeme beklemiyor; bu talep ödenemez.");
+                return $"{arac.SasiNo} şasi numaralı araç ödeme beklemiyor; bu talep ödenemez.";
             }
             if (_ucretServisi.AzamiSureGectiMi(arac, simdi))
             {
-                throw new InvalidOperationException($"{arac.SasiNo} şasi numaralı araç azami saha süresini geçti; ödeme alınamaz, limana devredilmelidir.");
+                return $"{arac.SasiNo} şasi numaralı araç azami saha süresini geçti; ödeme alınamaz, limana devredilmelidir.";
             }
         }
+
+        return null;
     }
 
     private List<Arac> TalebinAraclari(OdemeTalebi talep)

@@ -44,6 +44,11 @@ public class OdemeTalebiRepository : Repository<OdemeTalebi>, IOdemeTalebiReposi
         return _tablo.Where(t => t.GemiId == gemiId).ToList();
     }
 
+    public List<OdemeTalebi> KalemleriyleGetir()
+    {
+        return _tablo.Include(t => t.Kalemler).ToList();
+    }
+
     public List<OdemeTalebi> AracinTalepleri(int aracId)
     {
         return _tablo
