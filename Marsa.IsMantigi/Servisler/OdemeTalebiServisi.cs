@@ -34,30 +34,16 @@ public class OdemeTalebiServisi
         Arac arac = _araclar.SasiNoIleBul(sasiNo)
             ?? throw new InvalidOperationException($"'{sasiNo}' şasi numaralı araç bulunamadı.");
 
-        switch (arac.Durum)
-        {
-            case AracDurumu.OdemeTalebiCikarildi:
-                throw new InvalidOperationException("Bu araç için bekleyen bir ödeme talebi var. Süresi geçtiyse önce iptal edin.");
-            case AracDurumu.Cikti:
-                throw new InvalidOperationException("Çıkış yapmış araç için talep çıkarılamaz.");
-            case AracDurumu.LimanaDevredildi:
-                throw new InvalidOperationException("Limana devredilmiş araç için talep çıkarılamaz.");
-        }
-
         DateTime simdi = DateTime.Now;
 
-        if (_ucretServisi.AzamiSureGectiMi(arac, simdi))
+        string? engel = AracTalepEngeli(arac, simdi);
+        if (engel != null)
         {
-            throw new InvalidOperationException("Araç azami saha süresini geçti. Talep çıkarılamaz; araç limana devredilmelidir.");
+            throw new InvalidOperationException(engel);
         }
 
         AracBorcu borc = AracBorcuHesapla(arac.Id, simdi);
         AracUcretiSonucu sonuc = borc.Ucret;
-
-        if (borc.Odenen > 0 && borc.Kalan == 0)
-        {
-            throw new InvalidOperationException("Bu aracın ödenecek ücret farkı yok.");
-        }
 
         var talep = new OdemeTalebi
         {
@@ -84,6 +70,36 @@ public class OdemeTalebiServisi
         _araclar.Guncelle(arac);
 
         return talep;
+    }
+
+    /// <summary>
+    /// Araç için şu an talep çıkarılabiliyorsa null, çıkarılamıyorsa nedenini verir.
+    /// AracIcinOlustur ve ekrandaki "Ödeme talebi çıkar" düğmesi aynı kuralı kullanır.
+    /// </summary>
+    internal string? AracTalepEngeli(Arac arac, DateTime simdi)
+    {
+        switch (arac.Durum)
+        {
+            case AracDurumu.OdemeTalebiCikarildi:
+                return "Bu araç için bekleyen bir ödeme talebi var. Süresi geçtiyse önce iptal edin.";
+            case AracDurumu.Cikti:
+                return "Çıkış yapmış araç için talep çıkarılamaz.";
+            case AracDurumu.LimanaDevredildi:
+                return "Limana devredilmiş araç için talep çıkarılamaz.";
+        }
+
+        if (_ucretServisi.AzamiSureGectiMi(arac, simdi))
+        {
+            return "Araç azami saha süresini geçti. Talep çıkarılamaz; araç limana devredilmelidir.";
+        }
+
+        AracBorcu borc = AracBorcuHesapla(arac.Id, simdi);
+        if (borc.Odenen > 0 && borc.Kalan == 0)
+        {
+            return "Bu aracın ödenecek ücret farkı yok.";
+        }
+
+        return null;
     }
 
     /// <summary>Aracın verilen andaki ücretini, ödediğini ve bekleyen talebini bulur.</summary>

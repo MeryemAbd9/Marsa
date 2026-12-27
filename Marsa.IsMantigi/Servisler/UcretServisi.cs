@@ -48,9 +48,11 @@ public class UcretServisi
     /// </summary>
     public bool AzamiSureGectiMi(Arac arac, DateTime zaman)
     {
-        int azamiGun = (int)_ayarServisi.Getir(AyarAnahtarlari.AzamiSahaGunu);
-        return GunHesabi.TamGunSayisi(arac.SahaGirisZamani, zaman) > azamiGun;
+        return GunHesabi.TamGunSayisi(arac.SahaGirisZamani, zaman) > AzamiSahaGunu();
     }
+
+    /// <summary>Aracın sahada kalabileceği en fazla gün (ayarlardan, örn. 180).</summary>
+    public int AzamiSahaGunu() => (int)_ayarServisi.Getir(AyarAnahtarlari.AzamiSahaGunu);
 
     public RihtimUcretiSonucu RihtimUcretiHesapla(int gemiId, DateTime? ayrilisZamani = null)
     {

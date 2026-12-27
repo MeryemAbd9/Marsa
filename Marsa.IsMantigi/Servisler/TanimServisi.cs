@@ -18,8 +18,10 @@ public class TanimServisi
         _acenteler = acenteler;
     }
 
-    public Tuccar TuccarEkle(string adSoyad, string? telefon)
+    /// <summary>Yeni tüccar ekler (araç kaydı sırasında). Sadece araç kaydı yapabilenler ekleyebilir.</summary>
+    public Tuccar TuccarEkle(Kullanici yapan, string adSoyad, string? telefon)
     {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.AracKaydiYapabilir(yapan.Rol));
         AdKontrol(adSoyad);
 
         var tuccar = new Tuccar { AdSoyad = adSoyad.Trim(), Telefon = telefon?.Trim() };

@@ -92,3 +92,6 @@ Sıradaki: giriş kartı + gerçek giriş, ana ekran, gemi/araç/talep/makbuz ek
 - Küçük adımlarla ilerle; önce fikri anlat, sonra kodu ver, her dosya için tek cümleyle "neden yazdık" açıkla.
 - Bir karar gerekiyorsa (tasarım, kural) **önce öğrenciye sor**, kendi kafana göre ekleme.
 - Her adımdan sonra: derle (Ctrl+Shift+B) → hata yoksa commit.
+
+## 10. Sonra yapılacak
+- **Gemi gecikmesi ödeme yapılmadığı için büyümemeli.** Ödeme aynı gün zorunludur; ödenmezse hukuki süreç başlar. Teslimden sonra babamın kuralına göre değiştirilecek. (Şu an rıhtım ücreti, ödeme yapılmadıkça gecikme günleriyle artmaya devam ediyor.)
