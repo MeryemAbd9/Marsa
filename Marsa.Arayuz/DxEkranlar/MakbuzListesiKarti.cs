@@ -55,7 +55,7 @@ public class MakbuzListesiKarti : YuvarlakPanel
         GridColumn tarih = DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Ödeme tarihi", 120, ornekMetin: "00.00.0000 00:00");
         GridColumn talepNo = DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110, ornekMetin: "OT-0000-00000");
         GridColumn odeyen = DxTema.SutunEkle(_gorunum, nameof(Satir.Odeyen), "Ödeyen", 120, enAz: 110);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 190, enAz: 150);
+        GridColumn konu = DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 190, enAz: 150);
         DxTema.SutunEkle(_gorunum, nameof(Satir.Tutar), "Tutar", 115, sagaYasli: true, ornekMetin: "00.000,00 USD");
         _tahsilEdenSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.TahsilEden), "Tahsil eden", 125, enAz: 110);
 
@@ -72,7 +72,7 @@ public class MakbuzListesiKarti : YuvarlakPanel
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
         // Dar pencerede diğer sütunlar kesilmesin diye sırayla gizlenir (hepsi sağ kartta yazar)
-        _grid.SizeChanged += (s, e) => DxTema.SutunlariSigdir(_gorunum, _tahsilEdenSutunu, talepNo, odeyen, tarih);
+        _grid.SizeChanged += (s, e) => DxTema.SutunlariSigdir(_gorunum, _tahsilEdenSutunu, talepNo, odeyen, tarih, konu);
 
         Controls.Add(_grid);
     }

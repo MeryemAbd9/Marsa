@@ -154,6 +154,15 @@ public class IslemlerSayfasi : Panel
         _txtArama.CharacterCasing = CharacterCasing.Upper;
         _txtArama.MaxLength = 30;
         _txtArama.TextChanged += (s, e) => Dene(() => SuzgecleriUygula(null));
+        // Enter'a basılınca kısa yazı için uyarı gösterilir (yazarken gösterilmez)
+        _txtArama.KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true; // Windows'un "bip" sesi çıkmasın
+                Dene(() => SuzgecleriUygula(null, enterBasildi: true));
+            }
+        };
         _suzgecAlani.Controls.Add(Cerceve(_txtArama), 0, 0);
 
         _cmbDurum.Items.AddRange(_durumlar.Select(d => (object)d.Ad).ToArray());
@@ -213,25 +222,25 @@ public class IslemlerSayfasi : Panel
 
     // ---------- Arama ve süzgeçler ----------
 
-    // A1: kutu boşsa süzgeçlere göre liste; yazı varsa tam şasi no veya son 6 hane (süzgeçlerden bağımsız)
-    private void SuzgecleriUygula(int? secilecekAracId)
+    // A1: kutu boşsa süzgeçlere göre liste; yazı varsa tam şasi no veya son 6 hane (süzgeçlerden bağımsız).
+    // 6 haneden kısa yazıda arama yapılmaz, liste süzgeçlere göre kalır; Enter'a basılırsa turuncu uyarı çıkar.
+    private void SuzgecleriUygula(int? secilecekAracId, bool enterBasildi = false)
     {
         int? secili = secilecekAracId ?? _liste.SeciliAracId;
         string aranan = _txtArama.Text.Trim();
 
-        if (aranan.Length > 0)
+        if (aranan.Length >= AracServisi.SonHaneSayisi)
         {
-            List<AracSatiri> bulunan = AramaYap(aranan);
-            // Kısa yazı turuncu uyarı, bulunamadı mavi bilgi kutusunda görünür
-            if (aranan.Length < AracServisi.SonHaneSayisi && bulunan.Count == 0)
-            {
-                _liste.Goster(bulunan, secili,
-                    $"Tam şasi numarasını veya son {AracServisi.SonHaneSayisi} hanesini yazın.", MesajTuru.Uyari);
-            }
-            else
-            {
-                _liste.Goster(bulunan, secili, "Bu şasi numarasıyla araç bulunamadı.", MesajTuru.Bilgi);
-            }
+            // 6 hane veya tam şasi no: sonuç kendiliğinden gelir; yoksa mavi bilgi kutusu
+            List<AracSatiri> bulunan = _servisler.AracServisi.SasiNoIleAra(_kullanici, aranan);
+            _liste.Goster(bulunan, secili, "Bu şasi numarasıyla araç bulunamadı.", MesajTuru.Bilgi);
+            return;
+        }
+
+        if (aranan.Length > 0 && enterBasildi)
+        {
+            _liste.Goster([], secili,
+                $"Tam şasi numarasını veya son {AracServisi.SonHaneSayisi} hanesini yazın.", MesajTuru.Uyari);
             return;
         }
 
@@ -242,16 +251,6 @@ public class IslemlerSayfasi : Panel
             .Where(a => durumUyar(a) && (gemi == null || a.GemiAdi == gemi))
             .ToList();
         _liste.Goster(araclar, secili, _araclar.Count == 0 ? "Henüz araç kaydı yok" : "Bu süzgeçlere uyan araç yok");
-    }
-
-    // Kısa yazıda tam eşleşme yoksa servise boşuna gidilmez (son 6 hane kuralı)
-    private List<AracSatiri> AramaYap(string aranan)
-    {
-        if (aranan.Length < AracServisi.SonHaneSayisi)
-        {
-            return [];
-        }
-        return _servisler.AracServisi.SasiNoIleAra(_kullanici, aranan);
     }
 
     // ---------- Detay, form, işlemler ----------
