@@ -39,6 +39,10 @@ public static class YetkiKontrolu
     public static bool MakbuzlariGorebilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Maliye or KullaniciRolu.Mudur or KullaniciRolu.Tuccar;
 
+    /// <summary>Tahsilat raporları (grafik, özet, PDF). Menüdeki "Raporlar" sayfasıyla aynı roller.</summary>
+    public static bool RaporlariGorebilir(KullaniciRolu rol) =>
+        rol is KullaniciRolu.Maliye or KullaniciRolu.Mudur;
+
     /// <summary>180 günü geçen aracı limana devretme.</summary>
     public static bool LimanaDevredebilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Mudur;

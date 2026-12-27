@@ -5,7 +5,7 @@ using Marsa.VeriErisim.Varliklar;
 namespace Marsa.Arayuz.DxEkranlar;
 
 /// <summary>
-/// AnaForm'un DevExpress kullanan sayfaları aldığı tek yer (İşlemler, Ücretler; sonra Raporlar).
+/// AnaForm'un DevExpress kullanan sayfaları aldığı tek yer (İşlemler, Ücretler, Raporlar).
 /// DevExpress kaldırılırsa DxEkranlar klasörü ve AnaForm'daki bu sınıfı kullanan satırlar silinir.
 /// </summary>
 public static class DxSayfalari
@@ -28,5 +28,15 @@ public static class DxSayfalari
             return null;
         }
         return new UcretlerSayfasi(servisler, kullanici);
+    }
+
+    /// <summary>Rolün menüsünde "Raporlar" varsa (Maliye, Müdür) sayfayı kurar, yoksa null verir.</summary>
+    public static RaporlarSayfasi? RaporlarSayfasiOlustur(ServisKurulumu servisler, Kullanici kullanici)
+    {
+        if (!MenuYetkileri.SayfalariGetir(kullanici.Rol).Contains(MenuSayfasi.Raporlar))
+        {
+            return null;
+        }
+        return new RaporlarSayfasi(servisler, kullanici);
     }
 }

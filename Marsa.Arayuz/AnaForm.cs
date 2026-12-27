@@ -25,6 +25,7 @@ public class AnaForm : Form
     private GemilerSayfasi? _gemilerSayfasi;
     private IslemlerSayfasi? _islemlerSayfasi;
     private UcretlerSayfasi? _ucretlerSayfasi;
+    private RaporlarSayfasi? _raporlarSayfasi;
     private TableLayoutPanel _hazirlananSayfa = null!;
     private TableLayoutPanel _kartAlani = null!;
     private LimanDetayKarti _limanDetayKarti = null!;
@@ -53,6 +54,7 @@ public class AnaForm : Form
         GemilerSayfasiniOlustur();
         IslemlerSayfasiniOlustur();
         UcretlerSayfasiniOlustur();
+        RaporlarSayfasiniOlustur();
         UstCubuguOlustur();
         YanMenuyuOlustur();
 
@@ -118,6 +120,18 @@ public class AnaForm : Form
             _ucretlerSayfasi.Dock = DockStyle.Fill;
             _ucretlerSayfasi.Visible = false;
             Controls.Add(_ucretlerSayfasi);
+        }
+    }
+
+    // DevExpress kullanan sayfa; menüsünde "Raporlar" olmayan rol için null gelir (sadece Maliye ve Müdür)
+    private void RaporlarSayfasiniOlustur()
+    {
+        _raporlarSayfasi = DxSayfalari.RaporlarSayfasiOlustur(_servisler, _kullanici);
+        if (_raporlarSayfasi != null)
+        {
+            _raporlarSayfasi.Dock = DockStyle.Fill;
+            _raporlarSayfasi.Visible = false;
+            Controls.Add(_raporlarSayfasi);
         }
     }
 
@@ -475,6 +489,12 @@ public class AnaForm : Form
             _ucretlerSayfasi!.Yenile();
         }
 
+        bool raporlarMi = sayfa == MenuSayfasi.Raporlar;
+        if (raporlarMi)
+        {
+            _raporlarSayfasi!.Yenile();
+        }
+
         _anaSayfa.Visible = anaSayfaMi;
         if (_gemilerSayfasi != null)
         {
@@ -488,7 +508,11 @@ public class AnaForm : Form
         {
             _ucretlerSayfasi.Visible = ucretlerMi;
         }
-        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !islemlerMi && !ucretlerMi;
+        if (_raporlarSayfasi != null)
+        {
+            _raporlarSayfasi.Visible = raporlarMi;
+        }
+        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !islemlerMi && !ucretlerMi && !raporlarMi;
     }
 
     private MenuOgesi YeniMenuOgesi(string ad, string ikon, int y)

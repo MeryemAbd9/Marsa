@@ -5,7 +5,7 @@ using Marsa.IsMantigi.Servisler;
 namespace Marsa.Arayuz.DxEkranlar;
 
 /// <summary>
-/// Makbuzun baskı önizleme penceresini açar. Yazdırma ve PDF, pencerenin kendi düğmeleriyle yapılır.
+/// Makbuzun ve tahsilat raporunun baskı önizleme penceresini açar. Yazdırma ve PDF, pencerenin kendi düğmeleriyle yapılır.
 /// </summary>
 public static class MakbuzYazdirma
 {
@@ -21,6 +21,21 @@ public static class MakbuzYazdirma
         using var arac = new ReportPrintTool(rapor);
 
         arac.PreviewForm.Text = $"Makbuz {belge.MakbuzNo} — Marsa";
+        arac.ShowPreviewDialog();
+    }
+
+    /// <summary>
+    /// Tahsilat raporunun önizleme penceresini açar. PDF, pencerenin "Dışa aktar" düğmesiyle kaydedilir.
+    /// </summary>
+    public static void RaporuOnizle(TahsilatRaporu rapor, string hazirlayan)
+    {
+        using Bitmap logo = LogoCiz();
+        using var belge = new TahsilatRaporuBelgesi(rapor, hazirlayan, logo);
+        // Makbuzdaki gibi belge pencere açılmadan önce baştan sona üretilir
+        belge.CreateDocument();
+
+        using var arac = new ReportPrintTool(belge);
+        arac.PreviewForm.Text = $"Tahsilat raporu {UcretGorunumu.Aralik(rapor.Baslangic, rapor.Bitis)} — Marsa";
         arac.ShowPreviewDialog();
     }
 

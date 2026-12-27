@@ -77,11 +77,14 @@ public class MakbuzListesiKarti : YuvarlakPanel
         Controls.Add(_grid);
     }
 
-    /// <summary>Listeyi gösterir. Verilen makbuz listede varsa o seçilir, yoksa ilk satır.</summary>
-    public void Goster(List<MakbuzSatiri> makbuzlar, int? secilecekId, bool hicMakbuzYok)
+    /// <summary>
+    /// Listeyi gösterir. Verilen makbuz listede varsa o seçilir, yoksa ilk satır.
+    /// Boş liste yazısı verilmezse süzgeçlere göre yazılır (Raporlar kendi yazısını verir).
+    /// </summary>
+    public void Goster(List<MakbuzSatiri> makbuzlar, int? secilecekId, bool hicMakbuzYok, string? bosYazi = null)
     {
         _makbuzlar = makbuzlar;
-        _bosYazi = hicMakbuzYok ? "Henüz makbuz yok" : "Bu süzgeçlere uyan makbuz yok";
+        _bosYazi = bosYazi ?? (hicMakbuzYok ? "Henüz makbuz yok" : "Bu süzgeçlere uyan makbuz yok");
 
         _dolduruluyor = true;
         _grid.DataSource = makbuzlar.Select(m => new Satir(m)).ToList();

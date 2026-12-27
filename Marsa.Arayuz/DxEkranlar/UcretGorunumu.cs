@@ -45,6 +45,13 @@ public static class UcretGorunumu
 
     public static string Tarih(DateTime zaman) => zaman.ToString("dd.MM.yyyy HH:mm", Turkce);
 
+    /// <summary>Saatsiz tarih (rapor aralıkları için).</summary>
+    public static string Gun(DateTime gun) => gun.ToString("dd.MM.yyyy", Turkce);
+
+    /// <summary>"01.12.2026 – 27.12.2026"; tek günse sadece o gün.</summary>
+    public static string Aralik(DateTime baslangic, DateTime bitis) =>
+        baslangic.Date == bitis.Date ? Gun(baslangic) : $"{Gun(baslangic)} – {Gun(bitis)}";
+
     /// <summary>Büyük/küçük harf ve Türkçe harf farkı gözetmeden "içinde geçiyor mu?"</summary>
     public static bool IcindeGeciyor(string? metin, string aranan) =>
         metin != null && Turkce.CompareInfo.IndexOf(metin, aranan, CompareOptions.IgnoreCase) >= 0;

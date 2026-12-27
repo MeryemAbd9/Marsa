@@ -95,3 +95,4 @@ Sıradaki: giriş kartı + gerçek giriş, ana ekran, gemi/araç/talep/makbuz ek
 
 ## 10. Sonra yapılacak
 - **Gemi gecikmesi ödeme yapılmadığı için büyümemeli.** Ödeme aynı gün zorunludur; ödenmezse hukuki süreç başlar. Teslimden sonra babamın kuralına göre değiştirilecek. (Şu an rıhtım ücreti, ödeme yapılmadıkça gecikme günleriyle artmaya devam ediyor.)
+- **Pencere sadece belirli boyutlarda küçültülebiliyor.** Babama teslimden önce düzeltilecek.
