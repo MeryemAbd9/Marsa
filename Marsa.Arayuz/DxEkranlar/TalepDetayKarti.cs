@@ -1,5 +1,6 @@
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
+using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using Marsa.Arayuz.Kontroller;
 using Marsa.IsMantigi;
@@ -17,10 +18,10 @@ public class TalepDetayKarti : YuvarlakPanel
 {
     private const TextFormatFlags Sol = TextFormatFlags.Left | TextFormatFlags.VerticalCenter
                                       | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
-    private const TextFormatFlags Sag = TextFormatFlags.Right | TextFormatFlags.VerticalCenter
-                                      | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
 
     private const int KalemSatiri = 28;
+    private const int BilgiSatiri = 20;
+    private const int ToplamSatiri = 28;
 
     private readonly ServisKurulumu _servisler;
     private readonly Kullanici _kullanici;
@@ -71,6 +72,8 @@ public class TalepDetayKarti : YuvarlakPanel
         DolguRengi = Tema.PanelZemini;
         KenarRengi = Tema.Kenarlik;
 
+        // İçeriğin boyu genişliğe bağlı: dar kartta değerler alt satıra geçer
+        _kaydirma.YukseklikHesabi = genislik => _detay == null ? 0 : IcerikYuksekligi(_detay, genislik);
         _kaydirma.Icerik.Paint += Icerik_Paint;
         Controls.Add(_kaydirma);
 
@@ -80,10 +83,14 @@ public class TalepDetayKarti : YuvarlakPanel
         _kalemGorunumu.ColumnPanelRowHeight = S(KalemSatiri);
         // Dar kartta yazıya daha çok yer kalsın diye hücre boşluğu küçük
         _kalemGorunumu.UserCellPadding = new Padding(S(6), 0, S(6), 0);
-        DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Aciklama), "Açıklama", 190, ornekMetin: "Mekanizmayla boşaltma");
+        // Açıklamanın en küçük genişliği az tutulur: dar kartta tablo karttan taşmasın, açıklama "..." ile kısalır
+        // (fare üstüne gelince tamamı ipucu olarak görünür). Önce Birim ve Gün gizlenir, Tutar her zaman tam görünür.
+        DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Aciklama), "Açıklama", 190, enAz: 100);
         _gunSutunu = DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Miktar), "Gün", 40, sagaYasli: true, ornekMetin: "000");
         _birimSutunu = DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Birim), "Birim", 65, sagaYasli: true, ornekMetin: "000,00");
         DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Tutar), "Tutar", 75, sagaYasli: true, ornekMetin: "00.000,00");
+        // Tablo bütün satırları gösterecek kadar uzun; kendi kaydırma çubuğu olmaz (kart kayar)
+        _kalemGorunumu.VertScrollVisibility = ScrollVisibility.Never;
         // Kart daralınca açıklama kesilmesin diye önce birim, sonra gün gizlenir (tutar her zaman görünür)
         _kalemGrid.SizeChanged += (s, e) => DxTema.SutunlariSigdir(_kalemGorunumu, _birimSutunu, _gunSutunu);
         _kaydirma.Icerik.Controls.Add(_kalemGrid);
@@ -124,15 +131,14 @@ public class TalepDetayKarti : YuvarlakPanel
 
         // Seçim yokken kartın ortasındaki "Listeden bir talep seçin" yazısı görünsün
         _kaydirma.Visible = detay != null;
-        _kaydirma.IcerikYuksekligi(detay == null ? 0 : IcerikYuksekligi(detay));
+        PerformLayout();
+        _kaydirma.Yenile();
         if (yeniTalep)
         {
             _kaydirma.BasaDon();
         }
 
-        PerformLayout();
         TabloyuYerlestir();
-        _kaydirma.Icerik.Invalidate();
         Invalidate();
     }
 
@@ -226,13 +232,30 @@ public class TalepDetayKarti : YuvarlakPanel
         return satirlar;
     }
 
+    // Satırın genişliği: kayan içerikten iki yanda 12 piksel eksik
+    private int SatirGenisligi(int icerikGenisligi) => icerikGenisligi - S(24);
+
+    // Bilgi satırları dar kartta alt satıra geçebilir; bu yüzden yükseklik genişliğe göre ölçülür
+    private int BilgiYuksekligi(TalepDetayi detay, int satirGenisligi) =>
+        BilgiSatirlari(detay).Sum(s =>
+            IkiYanliYazi.Yukseklik(s.Etiket, s.Deger, _yaziFontu, satirGenisligi, S(BilgiSatiri), S(12)));
+
     // Kalemler tablosunun başladığı yer (kayan alanın içinde): başlık + durum + bilgi satırları + "Kalemler" başlığı
-    private int TabloUstu(TalepDetayi detay) => S(10 + 30 + 30 + 6 + 26) + BilgiSatirlari(detay).Count * S(20);
+    private int TabloUstu(TalepDetayi detay, int icerikGenisligi) =>
+        S(10 + 30 + 30) + BilgiYuksekligi(detay, SatirGenisligi(icerikGenisligi)) + S(6 + 26);
 
-    private int TabloYuksekligi(TalepDetayi detay) => S(KalemSatiri) * (detay.Kalemler.Count + 1) + S(2);
+    // Başlık + satırlar; her satırın altındaki 1 piksellik çizgi de sayılır (sayılmazsa son satır sığmıyordu)
+    private int TabloYuksekligi(TalepDetayi detay) =>
+        (S(KalemSatiri) + 1) * (detay.Kalemler.Count + 1) + S(2);
 
-    // Kayan içeriğin toplam yüksekliği: tablo + altındaki toplam satırı
-    private int IcerikYuksekligi(TalepDetayi detay) => TabloUstu(detay) + TabloYuksekligi(detay) + S(6 + 28 + 10);
+    private string ToplamYazisi(TalepDetayi detay) => UcretGorunumu.Para(detay.Satir.ToplamUsd);
+
+    // Verilen genişlikte kayan içeriğin toplam yüksekliği: tablo + altındaki toplam satırı
+    private int IcerikYuksekligi(TalepDetayi detay, int icerikGenisligi) =>
+        TabloUstu(detay, icerikGenisligi) + TabloYuksekligi(detay) + S(6)
+        + IkiYanliYazi.Yukseklik("Toplam", ToplamYazisi(detay), _toplamFontu, SatirGenisligi(icerikGenisligi),
+            S(ToplamSatiri), S(12))
+        + S(10);
 
     // Alt kontroller karttan, kayan alan kalan yerden
     protected override void OnLayout(LayoutEventArgs e)
@@ -259,9 +282,9 @@ public class TalepDetayKarti : YuvarlakPanel
         {
             return;
         }
-        int ust = TabloUstu(_detay);
+        int ust = TabloUstu(_detay, _kaydirma.Icerik.Width);
         int yukseklik = TabloYuksekligi(_detay);
-        _kalemGrid.SetBounds(S(12), ust, _kaydirma.Icerik.Width - S(24), yukseklik);
+        _kalemGrid.SetBounds(S(12), ust, SatirGenisligi(_kaydirma.Icerik.Width), yukseklik);
         _toplamUst = ust + yukseklik + S(6);
     }
 
@@ -284,31 +307,31 @@ public class TalepDetayKarti : YuvarlakPanel
 
         Graphics g = e.Graphics;
         int y = S(10);
-        TextRenderer.DrawText(g, _detay.Satir.TalepNo, _baslikFontu, Satir(y, 28), Tema.YaziAna, Sol);
+        // Talep no dar kartta sığmazsa yazı biraz küçülür (kesilmez)
+        Rectangle baslikAlani = Satir(y, 28);
+        using (Font baslikFontu = Sekiller.SiganFont(g, _detay.Satir.TalepNo, _baslikFontu.Name, _baslikFontu.Size,
+                   _baslikFontu.Style, baslikAlani.Width))
+        {
+            TextRenderer.DrawText(g, _detay.Satir.TalepNo, baslikFontu, baslikAlani, Tema.YaziAna, Sol);
+        }
         y += S(30);
 
         var (durumAdi, durumRengi) = UcretGorunumu.DurumBilgisi(_detay.Satir.Durum, _detay.Satir.SuresiDolduMu);
         Sekiller.DurumEtiketiCiz(g, durumAdi, _etiketFontu, durumRengi, Satir(y, 24), DeviceDpi / 96f);
         y += S(30);
 
+        // Değer yan yana sığmazsa etiketin altına geçer (Ciz kapladığı yüksekliği döndürür)
+        int satirGenisligi = SatirGenisligi(_kaydirma.Icerik.Width);
         foreach (var (etiket, deger) in BilgiSatirlari(_detay))
         {
-            IkiYanli(g, Satir(y, 20), etiket, deger, _yaziFontu);
-            y += S(20);
+            y += IkiYanliYazi.Ciz(g, S(12), y, satirGenisligi, etiket, deger, _yaziFontu, S(BilgiSatiri), S(12),
+                Tema.YaziSoluk, Tema.YaziAna);
         }
         y += S(6);
 
         TextRenderer.DrawText(g, "Kalemler (USD)", _araBaslikFontu, Satir(y, 24), Tema.Vurgu, Sol);
-        IkiYanli(g, Satir(_toplamUst, 28), "Toplam", UcretGorunumu.Para(_detay.Satir.ToplamUsd), _toplamFontu);
-    }
-
-    // Solda soluk etiket, sağda değer
-    private void IkiYanli(Graphics g, Rectangle satir, string etiket, string deger, Font font)
-    {
-        int etiketGenisligi = Sekiller.YaziGenisligi(g, etiket, font) + S(12);
-        TextRenderer.DrawText(g, etiket, font, satir, Tema.YaziSoluk, Sol);
-        TextRenderer.DrawText(g, deger, font,
-            new Rectangle(satir.X + etiketGenisligi, satir.Y, satir.Width - etiketGenisligi, satir.Height), Tema.YaziAna, Sag);
+        IkiYanliYazi.Ciz(g, S(12), _toplamUst, satirGenisligi, "Toplam", ToplamYazisi(_detay), _toplamFontu,
+            S(ToplamSatiri), S(12), Tema.YaziSoluk, Tema.YaziAna);
     }
 
     private Rectangle Satir(int y, int yukseklik) => new(S(12), y, _kaydirma.Icerik.Width - S(24), S(yukseklik));

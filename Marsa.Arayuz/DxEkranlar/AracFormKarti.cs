@@ -27,7 +27,8 @@ public class AracFormKarti : YuvarlakPanel
 
     // Satır satır alanlar; bir satırda bir veya iki alan olabilir
     private readonly List<List<(Label Etiket, Control Kutu)>> _satirlar = [];
-    private readonly KaydirmaAlani _kaydirma = new();
+    // Tab ile aşağıdaki kutuya geçilince alan kutuyu gösterecek kadar kayar
+    private readonly KaydirmaAlani _kaydirma = new() { OdaklananiGoster = true };
     private readonly Label _lblBaslik;
     private readonly MesajKutusu _hata = new() { Tur = MesajTuru.Hata, Visible = false };
     private readonly TextBox _txtSasiNo = new() { MaxLength = 30, CharacterCasing = CharacterCasing.Upper };
@@ -97,7 +98,9 @@ public class AracFormKarti : YuvarlakPanel
 
         // SuspendLayout sadece bu kartı durdurur, içteki kayan paneli durdurmaz: panele her kontrol eklendiğinde
         // Layout olayı çalışır. Bu yüzden olay, bütün alanlar oluşturulduktan sonra bağlanır.
-        _kaydirma.Icerik.Layout += (s, e) => AlanlariYerlestir();
+        _kaydirma.Icerik.Layout += (s, e) => Yerlesim(_kaydirma.Icerik.Width, uygula: true);
+        // Dar kartta iki alanlı satırlar alt alta dizildiği için içeriğin boyu genişliğe bağlıdır
+        _kaydirma.YukseklikHesabi = genislik => Yerlesim(genislik, uygula: false);
         ResumeLayout();
     }
 
@@ -285,36 +288,57 @@ public class AracFormKarti : YuvarlakPanel
         _kaydirma.SetBounds(S(4), S(6), Width - S(8), Math.Max(0, y - S(14)));
     }
 
-    // Kayan alanın içindeki başlık ve alanlar (kartın kenarından 16 piksel içeride)
-    private void AlanlariYerlestir()
+    // Kayan alanın içindeki başlık ve alanlar (kartın kenarından 16 piksel içeride).
+    // Verilen genişlikte içeriğin yüksekliğini döndürür; uygula false ise sadece ölçer, kontrolleri taşımaz.
+    private int Yerlesim(int icerikGenisligi, bool uygula)
     {
         int x = S(12);
-        int genislik = _kaydirma.Icerik.Width - 2 * x;
-        _lblBaslik.SetBounds(x, S(6), genislik, S(28));
+        int genislik = icerikGenisligi - 2 * x;
+        if (uygula)
+        {
+            _lblBaslik.SetBounds(x, S(6), genislik, S(28));
+        }
 
         int y = S(38);
         foreach (var satir in _satirlar)
         {
-            // İki alanlı satırda alanlar yan yana, aralarında 8 piksel
-            int alanGenisligi = (genislik - (satir.Count - 1) * S(8)) / satir.Count;
+            // İki alanlı satırda alanlar yan yana, aralarında 8 piksel.
+            // Kart dar olup etiketler sığmıyorsa alanlar alt alta dizilir.
+            int yanYanaGenislik = (genislik - (satir.Count - 1) * S(8)) / satir.Count;
+            bool yanYana = satir.Count == 1 || satir.All(a => EtiketGenisligi(a.Etiket) + S(4) <= yanYanaGenislik);
             for (int i = 0; i < satir.Count; i++)
             {
-                int alanX = x + i * (alanGenisligi + S(8));
-                satir[i].Etiket.SetBounds(alanX, y, alanGenisligi, S(20));
-                satir[i].Kutu.SetBounds(alanX, y + S(21), alanGenisligi, S(36));
+                int alanX = yanYana ? x + i * (yanYanaGenislik + S(8)) : x;
+                int alanGenisligi = yanYana ? yanYanaGenislik : genislik;
+                if (uygula)
+                {
+                    satir[i].Etiket.SetBounds(alanX, y, alanGenisligi, S(20));
+                    satir[i].Kutu.SetBounds(alanX, y + S(21), alanGenisligi, S(36));
+                }
+                if (!yanYana && i < satir.Count - 1)
+                {
+                    y += S(62);
+                }
             }
             y += S(62);
         }
 
-        // Tüccar satırının sağında ekleme düğmesi durur; yeni tüccar modunda ad ve telefon yan yana
-        int dugmeGenisligi = S(76);
-        _tuccarCercevesi.Width = genislik - dugmeGenisligi - S(8);
-        _btnTuccar.SetBounds(x + genislik - dugmeGenisligi, _tuccarCercevesi.Top, dugmeGenisligi, S(36));
-        int adGenisligi = (_tuccarCercevesi.Width - S(8)) * 3 / 5;
-        _yeniTuccarCercevesi.SetBounds(x, _tuccarCercevesi.Top, adGenisligi, S(36));
-        _yeniTelefonCercevesi.SetBounds(x + adGenisligi + S(8), _tuccarCercevesi.Top,
-            _tuccarCercevesi.Width - adGenisligi - S(8), S(36));
+        if (uygula)
+        {
+            // Tüccar satırının sağında ekleme düğmesi durur; yeni tüccar modunda ad ve telefon yan yana
+            int dugmeGenisligi = S(76);
+            _tuccarCercevesi.Width = genislik - dugmeGenisligi - S(8);
+            _btnTuccar.SetBounds(x + genislik - dugmeGenisligi, _tuccarCercevesi.Top, dugmeGenisligi, S(36));
+            int adGenisligi = (_tuccarCercevesi.Width - S(8)) * 3 / 5;
+            _yeniTuccarCercevesi.SetBounds(x, _tuccarCercevesi.Top, adGenisligi, S(36));
+            _yeniTelefonCercevesi.SetBounds(x + adGenisligi + S(8), _tuccarCercevesi.Top,
+                _tuccarCercevesi.Width - adGenisligi - S(8), S(36));
+        }
 
-        _kaydirma.IcerikYuksekligi(y + S(4));
+        return y + S(4);
     }
+
+    // Etiket yazısının tek satırda kapladığı genişlik
+    private static int EtiketGenisligi(Label etiket) =>
+        TextRenderer.MeasureText(etiket.Text, etiket.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
 }

@@ -16,6 +16,9 @@ public static class Tema
     public static readonly Color AktifTurkuaz = ColorTranslator.FromHtml("#0BB4CB");
     public static readonly Color FareUzeri = ColorTranslator.FromHtml("#0A2C48");
 
+    // Kaydırma tutamacı: kenarlık renginin biraz açığı (koyu zeminde görünür ama göze batmaz)
+    public static readonly Color KaydirmaTutamaci = ColorTranslator.FromHtml("#3A5F80");
+
     // Logo ve küçük vurgular
     public static readonly Color Vurgu = ColorTranslator.FromHtml("#2CB2CB");
 

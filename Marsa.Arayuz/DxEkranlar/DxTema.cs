@@ -119,15 +119,12 @@ public static class DxTema
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             int yaricap = Math.Min(tutamac.Width, tutamac.Height) / 2;
             using var yol = Sekiller.YuvarlakDikdortgen(tutamac, Math.Max(1, yaricap));
-            using var firca = new SolidBrush(TutamacRengi);
+            using var firca = new SolidBrush(Tema.KaydirmaTutamaci);
             g.FillPath(firca, yol);
             g.SmoothingMode = eskiYumusatma;
         }
         e.Handled = true;
     }
-
-    // Kaydırma tutamacının rengi: kenarlık renginin biraz açığı (koyu zeminde görünür ama göze batmaz)
-    private static readonly Color TutamacRengi = Color.FromArgb(0x3A, 0x5F, 0x80);
 
     /// <summary>
     /// Görünür bir sütun ekler. Genişlik, sütunlar arasındaki oran olarak kullanılır.
@@ -157,12 +154,14 @@ public static class DxTema
     /// <summary>
     /// Tablo daralınca sütunların en küçük genişlikleri toplamı sığmıyorsa, verilen sırayla sütun gizler
     /// (önce en önemsizi). Böylece kalan sütunlar ezilmez, kesilmez. Genişleyince gizlenenler geri gelir.
+    /// Gizlenecek sütun kalmadığı halde sığmıyorsa en geniş sütun geçici olarak daralır; sütunlar hiçbir zaman taşmaz.
     /// </summary>
     public static void SutunlariSigdir(GridView gorunum, params GridColumn[] gizlenmeSirasi)
     {
         GridControl grid = gorunum.GridControl;
-        // Dikey kaydırma çubuğu çıkabilir; onun yeri de düşülür
-        int genislik = grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4;
+        // Dikey kaydırma çubuğu çıkabilir; onun yeri de düşülür (çubuğu kapalı tablolarda düşülmez)
+        int cubuk = gorunum.VertScrollVisibility == ScrollVisibility.Never ? 0 : SystemInformation.VerticalScrollBarWidth;
+        int genislik = grid.ClientSize.Width - cubuk - 4;
         if (genislik <= 0)
         {
             return;
@@ -170,6 +169,20 @@ public static class DxTema
 
         var gizlenecek = new HashSet<GridColumn>();
         List<GridColumn> sutunlar = gorunum.Columns.Cast<GridColumn>().OrderBy(s => s.AbsoluteIndex).ToList();
+
+        // Sütunun asıl en küçük genişliği Tag'de saklanır (aşağıda geçici olarak düşürülebilir, burada geri gelir)
+        foreach (GridColumn sutun in sutunlar)
+        {
+            if (sutun.Tag is int asil)
+            {
+                sutun.MinWidth = asil;
+            }
+            else
+            {
+                sutun.Tag = sutun.MinWidth;
+            }
+        }
+
         int toplam = sutunlar.Sum(s => s.MinWidth);
         foreach (GridColumn sutun in gizlenmeSirasi)
         {
@@ -189,9 +202,18 @@ public static class DxTema
             sutun.VisibleIndex = -1;
         }
         int sira = 0;
-        foreach (GridColumn sutun in sutunlar.Where(s => !gizlenecek.Contains(s)))
+        List<GridColumn> gorunenler = sutunlar.Where(s => !gizlenecek.Contains(s)).ToList();
+        foreach (GridColumn sutun in gorunenler)
         {
             sutun.VisibleIndex = sira++;
+        }
+
+        // Gizlenecek sütun kalmadı ama tablo hâlâ çok darsa: en geniş sütun sığacak kadar daralır
+        // (yazısı "..." ile kısalır). Böylece sütunlar tablonun dışına taşıp kesilmez.
+        if (toplam > genislik && gorunenler.Count > 0)
+        {
+            GridColumn enGenis = gorunenler.MaxBy(s => s.MinWidth)!;
+            enGenis.MinWidth = Math.Max(20, enGenis.MinWidth - (toplam - genislik));
         }
         gorunum.EndUpdate();
     }
