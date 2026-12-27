@@ -427,3 +427,6 @@ FodyWeavers.xsd
 
 # Tasarim referans gorselleri (depoya yuklenmez)
 Referans/
+
+# Marsa setup ciktisi (yayin klasoru ve Marsa_Kurulum_*.exe); SqlLocalDB.msi zaten *.msi ile haric
+kurulum/cikti/

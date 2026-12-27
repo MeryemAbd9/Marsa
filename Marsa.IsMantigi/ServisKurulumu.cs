@@ -3,7 +3,6 @@ using Marsa.VeriErisim;
 using Marsa.VeriErisim.Depolar;
 using Marsa.VeriErisim.Varliklar;
 using Microsoft.EntityFrameworkCore;
-using System.Formats.Tar;
 
 namespace Marsa.IsMantigi;
 
@@ -26,16 +25,17 @@ public class ServisKurulumu
     public TahsilatServisi TahsilatServisi { get; }
     public RaporServisi RaporServisi { get; }
 
+    private readonly MarsaDbContext _db;
+
     public ServisKurulumu()
     {
-        string baglanti = Environment.GetEnvironmentVariable("MARSA_BAGLANTI")
-            ?? throw new InvalidOperationException("MARSA_BAGLANTI ortam değişkeni bulunamadı.");
-
+        // MARSA_BAGLANTI varsa o, yoksa bu bilgisayardaki LocalDB (setup ile kurulan bilgisayar)
         var secenekler = new DbContextOptionsBuilder<MarsaDbContext>()
-            .UseSqlServer(baglanti)
+            .UseSqlServer(Baglanti.Getir())
             .Options;
 
         var db = new MarsaDbContext(secenekler);
+        _db = db;
 
         var araclar = new AracRepository(db);
         var talepler = new OdemeTalebiRepository(db);
@@ -61,5 +61,45 @@ public class ServisKurulumu
         TahsilatServisi = new TahsilatServisi(talepler, makbuzlar, araclar, gemiler, tuccarlar, acenteler,
             kullanicilar, rihtimlar, MakbuzServisi);
         RaporServisi = new RaporServisi(TahsilatServisi);
+    }
+
+    /// <summary>
+    /// Veritabanı yoksa oluşturur, eksik migration'ları uygular (tablolar ve başlangıç verisi: rıhtımlar,
+    /// ayarlar, örnek tarifeler). Veritabanı güncelse hiçbir şey yapmaz. Uygulama açılırken bir kere çağrılır.
+    /// Bağlanılamazsa anlaşılır Türkçe mesajla InvalidOperationException fırlatır.
+    /// </summary>
+    public void VeritabaniniHazirla()
+    {
+        try
+        {
+            _db.Database.Migrate();
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(BaglantiHatasiniAcikla(ex), ex);
+        }
+    }
+
+    /// <summary>
+    /// Veritabanı hatasını kullanıcının anlayacağı mesaja çevirir. LocalDB hiç kurulu değilse
+    /// veya başlatılamıyorsa SQL istemcisinin hata metninde "Local Database Runtime" geçer.
+    /// </summary>
+    public static string BaglantiHatasiniAcikla(Exception hata)
+    {
+        string metin = string.Join(" ", HataZinciri(hata).Select(h => h.Message));
+        if (metin.Contains("Local Database Runtime", StringComparison.OrdinalIgnoreCase))
+        {
+            return "SQL Server LocalDB bulunamadı veya başlatılamadı. Marsa'yı kurulum dosyasıyla yeniden kurun.";
+        }
+        return "Veritabanına bağlanılamadı: " + hata.Message;
+    }
+
+    // Hata ve içindeki hatalar (asıl neden genellikle en içtedir)
+    private static IEnumerable<Exception> HataZinciri(Exception hata)
+    {
+        for (Exception? h = hata; h != null; h = h.InnerException)
+        {
+            yield return h;
+        }
     }
 }

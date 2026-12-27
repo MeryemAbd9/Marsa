@@ -6,7 +6,7 @@ using Marsa.VeriErisim.Varliklar;
 namespace Marsa.IsMantigi.Servisler;
 
 /// <summary>
-/// Kullanıcı girişi ve ilk müdür hesabının oluşturulması.
+/// Kullanıcı girişi ve ilk müdür hesabının oluşturulması (ilk kurulum).
 /// </summary>
 public class GirisServisi
 {
@@ -41,17 +41,49 @@ public class GirisServisi
         return kullanici;
     }
 
+    /// <summary>İlk müdür hesabının kullanıcı adı.</summary>
+    public const string IlkMudurKullaniciAdi = "mudur";
+
+    /// <summary>Hiç kullanıcı yoksa true: uygulama giriş ekranından önce "İlk kurulum" penceresini açar.</summary>
+    public bool IlkKurulumGerekliMi() => !_kullanicilar.TumunuGetir().Any();
+
+    /// <summary>
+    /// Geliştirme bilgisayarı için: MARSA_ILK_SIFRE ortam değişkeniyle, hiç kullanıcı yoksa sessizce müdür oluşturur.
+    /// Kullanıcı varsa hiçbir şey yapmaz.
+    /// </summary>
     public void IlkMuduruOlustur(string sifre)
     {
-        if (_kullanicilar.TumunuGetir().Any())
+        if (!IlkKurulumGerekliMi())
         {
             return;
         }
+        MuduruEkle(sifre);
+    }
 
+    /// <summary>
+    /// "İlk kurulum" penceresinden: şifre iki kez yazılır. Şifreler aynı olmalı ve şifre kuralına uymalı.
+    /// Kullanıcı zaten varsa (kurulum yapılmışsa) kimse bu yolla müdür hesabı açamaz.
+    /// </summary>
+    public void IlkMuduruKaydet(string sifre, string sifreTekrar)
+    {
+        if (!IlkKurulumGerekliMi())
+        {
+            throw new InvalidOperationException("İlk kurulum daha önce yapılmış.");
+        }
+        KullaniciServisi.SifreKontrol(sifre);
+        if (sifre != sifreTekrar)
+        {
+            throw new ArgumentException("Şifreler aynı değil.");
+        }
+        MuduruEkle(sifre);
+    }
+
+    private void MuduruEkle(string sifre)
+    {
         _kullanicilar.Ekle(new Kullanici
         {
             AdSoyad = "Sistem Müdürü",
-            KullaniciAdi = "mudur",
+            KullaniciAdi = IlkMudurKullaniciAdi,
             SifreHash = SifreHasher.Hashle(sifre),
             Rol = KullaniciRolu.Mudur
         });

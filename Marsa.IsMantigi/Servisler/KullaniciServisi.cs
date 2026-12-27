@@ -10,7 +10,8 @@ namespace Marsa.IsMantigi.Servisler;
 /// </summary>
 public class KullaniciServisi
 {
-    private const int EnAzSifreUzunlugu = 6;
+    /// <summary>Bütün şifreler için en az uzunluk (ilk kurulumdaki müdür şifresi dahil).</summary>
+    public const int EnAzSifreUzunlugu = 6;
 
     private readonly IRepository<Kullanici> _kullanicilar;
 
@@ -92,7 +93,8 @@ public class KullaniciServisi
         }
     }
 
-    private static void SifreKontrol(string sifre)
+    /// <summary>Şifre kuralına uymuyorsa anlaşılır mesajla durdurur.</summary>
+    public static void SifreKontrol(string sifre)
     {
         if (string.IsNullOrWhiteSpace(sifre) || sifre.Length < EnAzSifreUzunlugu)
         {

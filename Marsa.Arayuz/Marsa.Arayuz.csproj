@@ -6,6 +6,16 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Uygulama bilgisi: setup sürüm numarasını buradan alır (kurulum\yayinla.ps1). Yeni sürümde Version artırılır. -->
+    <Version>1.0.0</Version>
+    <Product>Marsa</Product>
+    <Description>Liman Araç Ücret Takip Sistemi</Description>
+    <Copyright>Meryem — Fırat Üniversitesi NTP dönem projesi</Copyright>
+    <!-- Sürüm "1.0.0" görünsün, sonuna git kodu eklenmesin -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Yayına sadece Türkçe dil dosyaları girsin (setup küçülür) -->
+    <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>

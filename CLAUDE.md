@@ -40,12 +40,15 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
 
 ## 5. Veritabanı ve güvenlik
 - Bağlantı cümlesi Windows ortam değişkeninden okunur: **`MARSA_BAGLANTI`** (kodda ve depoda yazılmaz). Veritabanı adı: `MarsaDb` (LocalDB).
+  - **İstisna (öğrenci kararı):** ortam değişkeni yoksa `Marsa.VeriErisim/Baglanti.cs`'deki şifresiz LocalDB varsayılanı kullanılır (`(localdb)\MSSQLLocalDB`, Windows hesabıyla). İçine şifre, kullanıcı adı veya sunucu adresi KONMAZ.
+  - Uygulama açılışta `ServisKurulumu.VeritabaniniHazirla()` ile migration'ları kendisi uygular (veritabanı yoksa oluşturur).
 - Migration için `MarsaDbContextFactory` (IDesignTimeDbContextFactory) kullanılır.
 - Tüm ilişkilerde silme davranışı **Restrict** (finansal kayıt silinmez; pasif yapılır veya iptal edilir).
 - Benzersiz alanlar: `Arac.SasiNo`, `Kullanici.KullaniciAdi`, `Ayar.Anahtar`, `Rihtim.Numara`, `OdemeTalebi.TalepNo`, `Makbuz.MakbuzNo`.
 - decimal hassasiyeti (18,4).
 - Şifreler PBKDF2-SHA256 + tuz (salt), 100.000 tekrar ile hash'lenir (`SifreHasher`). Şifre asla düz saklanmaz.
-- İlk müdür hesabı: kullanıcı adı **`mudur`**. İlk şifre kodda yazılmaz; ortam değişkeninden alınacak (örn. `MARSA_ILK_SIFRE`).
+- İlk müdür hesabı: kullanıcı adı **`mudur`**. İlk şifre kodda yazılmaz. Hiç kullanıcı yoksa ilk açılışta `IlkKurulumFormu` şifreyi iki kez sorar; geliştirmede `MARSA_ILK_SIFRE` ortam değişkeni de kullanılabilir.
+- Setup: `kurulum/` (Inno Setup, self-contained x64, içinde `SqlLocalDB.msi`). `kurulum/yayinla.ps1` üretir. `SqlLocalDB.msi` ve `kurulum/cikti/` depoya konmaz. DevExpress deneme lisansı dağıtımı yasaklar; hocanın cevabı gelmeden setup dağıtılmaz.
 - Fiyatlar ve kural sayıları KODDA DEĞİL, veritabanında: `Tarife` (fiyatlar) ve `Ayar` (kural sayıları). Ayar anahtarları `Sabitler/AyarAnahtarlari` sabitlerinden kullanılır.
 - **Tüm fiyatlar örnektir (gerçek değil).** Gerçek liman verisi depoya konmaz.
 

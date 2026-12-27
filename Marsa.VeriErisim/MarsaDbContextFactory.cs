@@ -5,21 +5,14 @@ namespace Marsa.VeriErisim;
 
 /// <summary>
 /// Migration komutları çalışırken MarsaDbContext'i oluşturur.
-/// Bağlantı cümlesi koddan değil, ortam değişkeninden okunur.
+/// Bağlantı, uygulamayla aynı yerden gelir: MARSA_BAGLANTI, yoksa varsayılan LocalDB (Baglanti sınıfı).
 /// </summary>
 public class MarsaDbContextFactory : IDesignTimeDbContextFactory<MarsaDbContext>
 {
     public MarsaDbContext CreateDbContext(string[] args)
     {
-        string? baglanti = Environment.GetEnvironmentVariable("MARSA_BAGLANTI");
-
-        if (string.IsNullOrWhiteSpace(baglanti))
-        {
-            throw new InvalidOperationException("MARSA_BAGLANTI ortam değişkeni bulunamadı.");
-        }
-
         var secenekler = new DbContextOptionsBuilder<MarsaDbContext>()
-            .UseSqlServer(baglanti)
+            .UseSqlServer(Baglanti.Getir())
             .Options;
 
         return new MarsaDbContext(secenekler);
