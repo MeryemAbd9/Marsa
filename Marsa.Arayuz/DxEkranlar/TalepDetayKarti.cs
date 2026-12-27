@@ -1,4 +1,5 @@
 using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using Marsa.Arayuz.Kontroller;
 using Marsa.IsMantigi;
@@ -9,6 +10,7 @@ namespace Marsa.Arayuz.DxEkranlar;
 
 /// <summary>
 /// Seçili ödeme talebinin bilgileri, kalemleri ve kullanıcının rolüne göre "Ödeme al", "İptal et", "Makbuzu göster" düğmeleri.
+/// Bilgiler ve kalemler kendi içinde kayan alanda; mesaj kutusu ve düğmeler altta sabit durur.
 /// Hangi düğmenin görüneceğine iş mantığı (TahsilatServisi) karar verir.
 /// </summary>
 public class TalepDetayKarti : YuvarlakPanel
@@ -18,24 +20,31 @@ public class TalepDetayKarti : YuvarlakPanel
     private const TextFormatFlags Sag = TextFormatFlags.Right | TextFormatFlags.VerticalCenter
                                       | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
 
+    private const int KalemSatiri = 28;
+
     private readonly ServisKurulumu _servisler;
     private readonly Kullanici _kullanici;
 
     private readonly Font _baslikFontu = new("Segoe UI", 13f, FontStyle.Bold);
     private readonly Font _araBaslikFontu = new("Segoe UI Semibold", 10f);
     private readonly Font _yaziFontu = new("Segoe UI", 9.5f);
+    private readonly Font _toplamFontu = new("Segoe UI Semibold", 11f);
     private readonly Font _etiketFontu = new("Segoe UI Semibold", 8.5f);
 
+    private readonly KaydirmaAlani _kaydirma = new();
     private readonly GridControl _kalemGrid;
-    private readonly Label _lblToplam = new();
-    private readonly Label _lblUyari = new();
+    private readonly GridView _kalemGorunumu;
+    private readonly GridColumn _gunSutunu;
+    private readonly GridColumn _birimSutunu;
+    private readonly MesajKutusu _mesaj = new();
     private readonly YuvarlakButon _btnOde = new();
     private readonly YuvarlakButon _btnIptal = new();
     private readonly YuvarlakButon _btnMakbuz = new();
 
-    // Görünecek alt kontroller alttan yukarıya sırayla (Visible, sayfa gizliyken hep false okunur)
-    private List<(Control Kontrol, int Yukseklik)> _altKontroller = [];
+    // Görünecek alt kontroller alttan yukarıya sırayla; yükseklik null ise mesaj kutusu (yazıya göre)
+    private List<(Control Kontrol, int? Yukseklik)> _altKontroller = [];
     private TalepDetayi? _detay;
+    private int _toplamUst;
 
     /// <summary>
     /// Ödeme alındı veya talep iptal edildi; sayfa kendini yeniler.
@@ -62,29 +71,26 @@ public class TalepDetayKarti : YuvarlakPanel
         DolguRengi = Tema.PanelZemini;
         KenarRengi = Tema.Kenarlik;
 
-        GridView gorunum;
-        (_kalemGrid, gorunum) = DxTema.YeniGrid(DeviceDpi, 9f);
+        _kaydirma.Icerik.Paint += Icerik_Paint;
+        Controls.Add(_kaydirma);
+
+        (_kalemGrid, _kalemGorunumu) = DxTema.YeniGrid(DeviceDpi, 9f);
         _kalemGrid.Dock = DockStyle.None;
-        gorunum.RowHeight = S(30);
-        gorunum.ColumnPanelRowHeight = S(28);
-        DxTema.SutunEkle(gorunum, nameof(KalemGorunumu.Aciklama), "Açıklama", 190);
-        DxTema.SutunEkle(gorunum, nameof(KalemGorunumu.Miktar), "Gün", 40, sagaYasli: true);
-        DxTema.SutunEkle(gorunum, nameof(KalemGorunumu.Birim), "Birim", 65, sagaYasli: true);
-        DxTema.SutunEkle(gorunum, nameof(KalemGorunumu.Tutar), "Tutar", 75, sagaYasli: true);
-        Controls.Add(_kalemGrid);
+        _kalemGorunumu.RowHeight = S(KalemSatiri);
+        _kalemGorunumu.ColumnPanelRowHeight = S(KalemSatiri);
+        // Dar kartta yazıya daha çok yer kalsın diye hücre boşluğu küçük
+        _kalemGorunumu.UserCellPadding = new Padding(S(6), 0, S(6), 0);
+        DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Aciklama), "Açıklama", 190, ornekMetin: "Mekanizmayla boşaltma");
+        _gunSutunu = DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Miktar), "Gün", 40, sagaYasli: true, ornekMetin: "000");
+        _birimSutunu = DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Birim), "Birim", 65, sagaYasli: true, ornekMetin: "000,00");
+        DxTema.SutunEkle(_kalemGorunumu, nameof(KalemGorunumu.Tutar), "Tutar", 75, sagaYasli: true, ornekMetin: "00.000,00");
+        // Kart daralınca açıklama kesilmesin diye önce birim, sonra gün gizlenir (tutar her zaman görünür)
+        _kalemGrid.SizeChanged += (s, e) => DxTema.SutunlariSigdir(_kalemGorunumu, _birimSutunu, _gunSutunu);
+        _kaydirma.Icerik.Controls.Add(_kalemGrid);
+        // Olay, tablo panele eklendikten sonra bağlanır (eklerken Layout çalışır, tablo henüz hazır olmayabilir)
+        _kaydirma.Icerik.Layout += (s, e) => TabloyuYerlestir();
 
-        _lblToplam.Font = new Font("Segoe UI Semibold", 11f);
-        _lblToplam.ForeColor = Tema.YaziAna;
-        _lblToplam.BackColor = Color.Transparent;
-        _lblToplam.TextAlign = ContentAlignment.MiddleRight;
-        _lblToplam.UseMnemonic = false;
-        Controls.Add(_lblToplam);
-
-        _lblUyari.Font = new Font("Segoe UI", 9f);
-        _lblUyari.BackColor = Color.Transparent;
-        _lblUyari.UseMnemonic = false;
-        _lblUyari.TextAlign = ContentAlignment.MiddleLeft;
-        Controls.Add(_lblUyari);
+        Controls.Add(_mesaj);
 
         DugmeHazirla(_btnOde, "Ödeme al", Tema.AktifMavi, Tema.AktifTurkuaz, 10.5f);
         DugmeHazirla(_btnIptal, "Talebi iptal et", Tema.Kenarlik, Tema.Kenarlik, 9.5f);
@@ -97,32 +103,40 @@ public class TalepDetayKarti : YuvarlakPanel
     }
 
     /// <summary>
-    /// Seçili talebi gösterir; seçim yoksa null verilir. Hata verilirse uyarı yerine kırmızı yazılır.
+    /// Seçili talebi gösterir; seçim yoksa null verilir. Hata verilirse uyarı yerine kırmızı kutuda yazılır.
     /// </summary>
     public void Goster(TalepDetayi? detay, string? hata = null)
     {
+        bool yeniTalep = detay?.Satir.Id != _detay?.Satir.Id;
         _detay = detay;
 
         _kalemGrid.DataSource = detay?.Kalemler.Select(k => new KalemGorunumu(k)).ToList();
-        _lblToplam.Text = detay == null ? "" : "Toplam: " + UcretGorunumu.Para(detay.Satir.ToplamUsd);
 
-        // Ödeme alabilen ama talep ödenemiyorsa nedeni turuncu yazılır
-        _lblUyari.Text = hata ?? detay?.OdemeEngeli ?? "";
-        _lblUyari.ForeColor = hata != null ? Tema.Hata : Tema.KartTuruncuVurgu;
+        // Ödeme alabilen ama talep ödenemiyorsa nedeni turuncu kutuda yazılır
+        _mesaj.Text = hata ?? detay?.OdemeEngeli ?? "";
+        _mesaj.Tur = hata != null ? MesajTuru.Hata : MesajTuru.Uyari;
 
         _altKontroller = [];
         GorunurYap(_btnIptal, detay?.IptalEdilebilirMi == true, 34);
         GorunurYap(_btnMakbuz, detay?.MakbuzId != null, 34);
         GorunurYap(_btnOde, detay?.OdenebilirMi == true, 40);
-        GorunurYap(_lblUyari, detay != null && _lblUyari.Text != "", 48);
-        GorunurYap(_lblToplam, detay != null, 28);
-        _kalemGrid.Visible = detay != null;
+        GorunurYap(_mesaj, detay != null && _mesaj.Text != "", null);
+
+        // Seçim yokken kartın ortasındaki "Listeden bir talep seçin" yazısı görünsün
+        _kaydirma.Visible = detay != null;
+        _kaydirma.IcerikYuksekligi(detay == null ? 0 : IcerikYuksekligi(detay));
+        if (yeniTalep)
+        {
+            _kaydirma.BasaDon();
+        }
 
         PerformLayout();
+        TabloyuYerlestir();
+        _kaydirma.Icerik.Invalidate();
         Invalidate();
     }
 
-    private void GorunurYap(Control kontrol, bool gorunsun, int yukseklik)
+    private void GorunurYap(Control kontrol, bool gorunsun, int? yukseklik)
     {
         kontrol.Visible = gorunsun;
         if (gorunsun)
@@ -169,7 +183,7 @@ public class TalepDetayKarti : YuvarlakPanel
         IslemYapildi?.Invoke(null);
     }
 
-    // Hata olursa mesaj kartın altında kırmızı görünür
+    // Hata olursa mesaj kartın altında kırmızı kutuda görünür
     private void Dene(Action islem)
     {
         if (_detay == null)
@@ -194,7 +208,7 @@ public class TalepDetayKarti : YuvarlakPanel
     }
 
     // Üstte çizilen bilgi satırları (etiket, değer)
-    private List<(string Etiket, string Deger)> BilgiSatirlari(TalepDetayi detay)
+    private static List<(string Etiket, string Deger)> BilgiSatirlari(TalepDetayi detay)
     {
         TalepSatiri talep = detay.Satir;
         var satirlar = new List<(string, string)>
@@ -212,9 +226,15 @@ public class TalepDetayKarti : YuvarlakPanel
         return satirlar;
     }
 
-    // Kalemler tablosunun başladığı yer: başlık + durum + bilgi satırları + "Kalemler" başlığı
-    private int UstYukseklik(TalepDetayi detay) => S(12 + 30 + 30 + 6 + 26) + BilgiSatirlari(detay).Count * S(20);
+    // Kalemler tablosunun başladığı yer (kayan alanın içinde): başlık + durum + bilgi satırları + "Kalemler" başlığı
+    private int TabloUstu(TalepDetayi detay) => S(10 + 30 + 30 + 6 + 26) + BilgiSatirlari(detay).Count * S(20);
 
+    private int TabloYuksekligi(TalepDetayi detay) => S(KalemSatiri) * (detay.Kalemler.Count + 1) + S(2);
+
+    // Kayan içeriğin toplam yüksekliği: tablo + altındaki toplam satırı
+    private int IcerikYuksekligi(TalepDetayi detay) => TabloUstu(detay) + TabloYuksekligi(detay) + S(6 + 28 + 10);
+
+    // Alt kontroller karttan, kayan alan kalan yerden
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
@@ -222,30 +242,48 @@ public class TalepDetayKarti : YuvarlakPanel
         int alt = Height - S(14);
         foreach (var (kontrol, yukseklik) in _altKontroller)
         {
-            alt -= S(yukseklik);
-            kontrol.SetBounds(S(16), alt, Width - S(32), S(yukseklik));
+            int genislik = Width - S(32);
+            int h = yukseklik == null ? _mesaj.GerekenYukseklik(genislik) : S(yukseklik.Value);
+            alt -= h;
+            kontrol.SetBounds(S(16), alt, genislik, h);
             alt -= S(8);
         }
 
-        if (_detay != null)
+        // Yuvarlak köşelere değmesin diye kenarlardan biraz içeride
+        _kaydirma.SetBounds(S(4), S(6), Width - S(8), Math.Max(0, alt - S(6)));
+    }
+
+    private void TabloyuYerlestir()
+    {
+        if (_detay == null)
         {
-            int ust = UstYukseklik(_detay);
-            _kalemGrid.SetBounds(S(16), ust, Width - S(32), Math.Max(S(70), alt - ust));
+            return;
         }
+        int ust = TabloUstu(_detay);
+        int yukseklik = TabloYuksekligi(_detay);
+        _kalemGrid.SetBounds(S(12), ust, _kaydirma.Icerik.Width - S(24), yukseklik);
+        _toplamUst = ust + yukseklik + S(6);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        Graphics g = e.Graphics;
         if (_detay == null)
         {
-            TextRenderer.DrawText(g, "Listeden bir talep seçin", _yaziFontu, ClientRectangle, Tema.YaziSoluk,
+            TextRenderer.DrawText(e.Graphics, "Listeden bir talep seçin", _yaziFontu, ClientRectangle, Tema.YaziSoluk,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    private void Icerik_Paint(object? sender, PaintEventArgs e)
+    {
+        if (_detay == null)
+        {
             return;
         }
 
-        int y = S(12);
+        Graphics g = e.Graphics;
+        int y = S(10);
         TextRenderer.DrawText(g, _detay.Satir.TalepNo, _baslikFontu, Satir(y, 28), Tema.YaziAna, Sol);
         y += S(30);
 
@@ -255,20 +293,25 @@ public class TalepDetayKarti : YuvarlakPanel
 
         foreach (var (etiket, deger) in BilgiSatirlari(_detay))
         {
-            Rectangle satir = Satir(y, 20);
-            int etiketGenisligi = Sekiller.YaziGenisligi(g, etiket, _yaziFontu) + S(12);
-            TextRenderer.DrawText(g, etiket, _yaziFontu, satir, Tema.YaziSoluk, Sol);
-            TextRenderer.DrawText(g, deger, _yaziFontu,
-                new Rectangle(satir.X + etiketGenisligi, satir.Y, satir.Width - etiketGenisligi, satir.Height),
-                Tema.YaziAna, Sag);
+            IkiYanli(g, Satir(y, 20), etiket, deger, _yaziFontu);
             y += S(20);
         }
         y += S(6);
 
         TextRenderer.DrawText(g, "Kalemler (USD)", _araBaslikFontu, Satir(y, 24), Tema.Vurgu, Sol);
+        IkiYanli(g, Satir(_toplamUst, 28), "Toplam", UcretGorunumu.Para(_detay.Satir.ToplamUsd), _toplamFontu);
     }
 
-    private Rectangle Satir(int y, int yukseklik) => new(S(16), y, Width - S(32), S(yukseklik));
+    // Solda soluk etiket, sağda değer
+    private void IkiYanli(Graphics g, Rectangle satir, string etiket, string deger, Font font)
+    {
+        int etiketGenisligi = Sekiller.YaziGenisligi(g, etiket, font) + S(12);
+        TextRenderer.DrawText(g, etiket, font, satir, Tema.YaziSoluk, Sol);
+        TextRenderer.DrawText(g, deger, font,
+            new Rectangle(satir.X + etiketGenisligi, satir.Y, satir.Width - etiketGenisligi, satir.Height), Tema.YaziAna, Sag);
+    }
+
+    private Rectangle Satir(int y, int yukseklik) => new(S(12), y, _kaydirma.Icerik.Width - S(24), S(yukseklik));
 
     protected override void Dispose(bool disposing)
     {
@@ -277,6 +320,7 @@ public class TalepDetayKarti : YuvarlakPanel
             _baslikFontu.Dispose();
             _araBaslikFontu.Dispose();
             _yaziFontu.Dispose();
+            _toplamFontu.Dispose();
             _etiketFontu.Dispose();
         }
         base.Dispose(disposing);

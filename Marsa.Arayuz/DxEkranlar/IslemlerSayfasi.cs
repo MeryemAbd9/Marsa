@@ -36,7 +36,8 @@ public class IslemlerSayfasi : Panel
     private readonly AcilirListe _cmbDurum = new();
     private readonly AcilirListe _cmbGemi = new();
     private readonly YuvarlakButon _btnYeni = new();
-    private readonly Label _lblHata = new();
+    private readonly MesajKutusu _lblHata = new() { Tur = MesajTuru.Hata, BackColor = Tema.Zemin };
+    private readonly Panel _hataAlani = new();
 
     private readonly AracListesiKarti _liste = new();
     private readonly AracDetayKarti _detay;
@@ -62,10 +63,8 @@ public class IslemlerSayfasi : Panel
             _durumlar.Add(("Durum: Süresi dolanlar", a => a.SuresiDolduMu));
         }
 
+        // Sayfa kaymaz: her şey pencereye sığar, sadece liste ve sağdaki kart kendi içinde kayar
         Padding = new Padding(S(16), S(16), 0, 0);
-        AutoScroll = true;
-        AutoScrollMinSize = new Size(0, S(760));
-        KoyuKaydirma.Uygula(this);
 
         _detay = new AracDetayKarti(servisler, kullanici);
         _form = new AracFormKarti(servisler, kullanici);
@@ -126,14 +125,13 @@ public class IslemlerSayfasi : Panel
 
     private void HataEtiketiniKur()
     {
-        _lblHata.Dock = DockStyle.Top;
-        _lblHata.Height = S(36);
-        _lblHata.Font = new Font("Segoe UI", 10f);
-        _lblHata.ForeColor = Tema.Hata;
-        _lblHata.TextAlign = ContentAlignment.MiddleLeft;
-        _lblHata.UseMnemonic = false;
-        _lblHata.Visible = false;
-        Controls.Add(_lblHata);
+        // Kırmızı mesaj kutusu; altında boşluk kalsın diye bir kenar payı paneli içinde durur
+        _lblHata.Dock = DockStyle.Fill;
+        _hataAlani.Dock = DockStyle.Top;
+        _hataAlani.Padding = new Padding(0, 0, S(16), S(12));
+        _hataAlani.Visible = false;
+        _hataAlani.Controls.Add(_lblHata);
+        Controls.Add(_hataAlani);
     }
 
     // Arama kutusu (geniş), durum ve gemi listeleri, "+ Yeni araç" düğmesi (sadece kayıt yapabilene)
@@ -143,10 +141,11 @@ public class IslemlerSayfasi : Panel
         _suzgecAlani.Height = S(54);
         _suzgecAlani.ColumnCount = 4;
         _suzgecAlani.RowCount = 1;
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(230)));
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(190)));
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, _kayitYapar ? S(160) : 0));
+        // Oranla paylaşılır: pencere daralınca arama kutusu da listeler de birlikte daralır, arama ezilmez
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26));
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, _kayitYapar ? S(150) : 0));
         _suzgecAlani.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(_suzgecAlani);
 
@@ -223,9 +222,16 @@ public class IslemlerSayfasi : Panel
         if (aranan.Length > 0)
         {
             List<AracSatiri> bulunan = AramaYap(aranan);
-            _liste.Goster(bulunan, secili, aranan.Length < AracServisi.SonHaneSayisi && bulunan.Count == 0
-                ? $"Tam şasi numarasını veya son {AracServisi.SonHaneSayisi} hanesini yazın"
-                : "Bu şasi numarasıyla araç bulunamadı");
+            // Kısa yazı turuncu uyarı, bulunamadı mavi bilgi kutusunda görünür
+            if (aranan.Length < AracServisi.SonHaneSayisi && bulunan.Count == 0)
+            {
+                _liste.Goster(bulunan, secili,
+                    $"Tam şasi numarasını veya son {AracServisi.SonHaneSayisi} hanesini yazın.", MesajTuru.Uyari);
+            }
+            else
+            {
+                _liste.Goster(bulunan, secili, "Bu şasi numarasıyla araç bulunamadı.", MesajTuru.Bilgi);
+            }
             return;
         }
 
@@ -302,13 +308,15 @@ public class IslemlerSayfasi : Panel
     {
         try
         {
-            _lblHata.Visible = false;
+            _hataAlani.Visible = false;
             islem();
         }
         catch (Exception ex)
         {
             _lblHata.Text = "İşlem yapılamadı: " + ex.Message;
-            _lblHata.Visible = true;
+            int genislik = Math.Max(S(300), ClientSize.Width - Padding.Horizontal - S(16));
+            _hataAlani.Height = _lblHata.GerekenYukseklik(genislik) + _hataAlani.Padding.Vertical;
+            _hataAlani.Visible = true;
         }
     }
 }

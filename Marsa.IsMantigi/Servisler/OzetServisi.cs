@@ -36,8 +36,11 @@ public record LimanOzeti(List<RihtimBilgisi> Rihtimlar, int BuAyGelenGemi, int B
 
 /// <summary>
 /// "Son işlemler" tablosunun bir satırı: ödeme talebi veya makbuz.
+/// Talep satırında Durum talebin kendi durumudur; makbuz satırında MakbuzMu true olur ve ekranda "Tahsil edildi" yazılır.
+/// Tutar, talepte talebin toplamı, makbuzda tahsil edilen tutardır (USD).
 /// </summary>
-public record SonIslem(string IslemNo, string IslemTuru, string AracVeyaGemi, DateTime Tarih, OdemeTalebiDurumu Durum);
+public record SonIslem(string IslemNo, string IslemTuru, string AracVeyaGemi, DateTime Tarih, OdemeTalebiDurumu Durum,
+    decimal TutarUsd, bool MakbuzMu);
 
 /// <summary>
 /// Ana sayfa kartlarının sayılarını hesaplar. Her rol sadece izinli olduğu kartları alır.
@@ -159,14 +162,18 @@ public class OzetServisi
         GemiTalebiMi(talep) ? "Rıhtım ücreti" : "Araç ödeme talebi",
         AracVeyaGemiAdi(talep),
         talep.DuzenlemeTarihi,
-        talep.Durum);
+        talep.Durum,
+        talep.ToplamUsd,
+        MakbuzMu: false);
 
     private SonIslem MakbuzSatiri(Makbuz makbuz, OdemeTalebi talep) => new(
         makbuz.MakbuzNo,
         "Makbuz (tahsilat)",
         AracVeyaGemiAdi(talep),
         makbuz.OdemeTarihi,
-        OdemeTalebiDurumu.Odendi);
+        talep.Durum,
+        makbuz.TutarUsd,
+        MakbuzMu: true);
 
     // Şasi numarası uzun olduğu için sadece son 4 karakteri gösterilir
     private string AracVeyaGemiAdi(OdemeTalebi talep)

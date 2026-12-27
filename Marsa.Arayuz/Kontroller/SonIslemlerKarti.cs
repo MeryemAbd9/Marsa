@@ -14,10 +14,15 @@ public class SonIslemlerKarti : YuvarlakPanel
                                              | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding
                                              | TextFormatFlags.EndEllipsis;
 
-    private static readonly string[] Basliklar = ["İşlem no", "İşlem türü", "Araç / Gemi", "Tarih", "Durum"];
+    private static readonly string[] Basliklar = ["İşlem no", "İşlem türü", "Araç / Gemi", "Tarih", "Tutar (USD)", "Durum"];
 
     // Her sütunun başladığı yer (tablo genişliğine oran); sondaki 1 tablonun sağ kenarıdır
-    private static readonly float[] SutunYerleri = [0f, 0.21f, 0.44f, 0.63f, 0.81f, 1f];
+    private static readonly float[] SutunYerleri = [0f, 0.18f, 0.37f, 0.53f, 0.68f, 0.83f, 1f];
+
+    // Tutar sütunu (sağa yaslı yazılır)
+    private const int TutarSutunu = 4;
+
+    private static readonly CultureInfo Turkce = CultureInfo.GetCultureInfo("tr-TR");
 
     private readonly Font _ikonFontu;
     private readonly Font _baslikFontu = new("Segoe UI", 12f, FontStyle.Bold);
@@ -88,7 +93,7 @@ public class SonIslemlerKarti : YuvarlakPanel
 
         for (int i = 0; i < Basliklar.Length; i++)
         {
-            TextRenderer.DrawText(g, Basliklar[i], _sutunFontu, Hucre(tablo, i), Tema.YaziSoluk, YaziBicimi);
+            TextRenderer.DrawText(g, Basliklar[i], _sutunFontu, Hucre(tablo, i), Tema.YaziSoluk, Bicim(i));
         }
     }
 
@@ -110,34 +115,46 @@ public class SonIslemlerKarti : YuvarlakPanel
         }
         TextRenderer.DrawText(g, tarih, font, tarihHucresi, Tema.YaziSoluk, YaziBicimi);
 
-        DurumEtiketiniCiz(g, islem.Durum, Hucre(satir, 4));
+        TextRenderer.DrawText(g, islem.TutarUsd.ToString("N2", Turkce), font, Hucre(satir, TutarSutunu), Tema.YaziAna,
+            Bicim(TutarSutunu));
+
+        DurumEtiketiniCiz(g, islem, Hucre(satir, 5));
 
         using var kalem = new Pen(Tema.Kenarlik);
         g.DrawLine(kalem, satir.Left, satir.Bottom - 1, satir.Right, satir.Bottom - 1);
     }
 
-    private void DurumEtiketiniCiz(Graphics g, OdemeTalebiDurumu durum, Rectangle hucre)
+    // Talep satırı kendi durumunu gösterir; makbuz satırı her zaman mavi "Tahsil edildi"
+    private void DurumEtiketiniCiz(Graphics g, SonIslem islem, Rectangle hucre)
     {
-        var (metin, renk) = durum switch
-        {
-            OdemeTalebiDurumu.Bekliyor => ("Bekliyor", Tema.KartTuruncuVurgu),
-            OdemeTalebiDurumu.Odendi => ("Ödendi", Tema.Radar),
-            OdemeTalebiDurumu.IptalEdildi => ("İptal edildi", Tema.YaziSoluk),
-            _ => throw new ArgumentException("Ödeme talebi durumu tanımlı değil.")
-        };
+        var (metin, renk) = islem.MakbuzMu
+            ? ("Tahsil edildi", Tema.KartMaviVurgu)
+            : islem.Durum switch
+            {
+                OdemeTalebiDurumu.Bekliyor => ("Bekliyor", Tema.KartTuruncuVurgu),
+                OdemeTalebiDurumu.Odendi => ("Ödendi", Tema.Radar),
+                OdemeTalebiDurumu.IptalEdildi => ("İptal edildi", Tema.YaziSoluk),
+                _ => throw new ArgumentException("Ödeme talebi durumu tanımlı değil.")
+            };
 
         // Dar pencerede etiket, hücre ile kart kenarı arasındaki boşluğu da kullanabilir
         hucre.Width += S(14);
         Sekiller.DurumEtiketiCiz(g, metin, _etiketFontu, renk, hucre, DeviceDpi / 96f);
     }
 
-    // Satırın verilen sütununa düşen alan
+    // Satırın verilen sütununa düşen alan. Tutar sağa yaslı olduğu için sağında durumla arasında daha çok boşluk kalır.
     private Rectangle Hucre(Rectangle satir, int sutun)
     {
         int sol = satir.X + (int)(satir.Width * SutunYerleri[sutun]);
         int sag = satir.X + (int)(satir.Width * SutunYerleri[sutun + 1]);
-        return new Rectangle(sol, satir.Y, sag - sol - S(6), satir.Height);
+        int bosluk = sutun == TutarSutunu ? S(18) : S(6);
+        return new Rectangle(sol, satir.Y, sag - sol - bosluk, satir.Height);
     }
+
+    // Tutar sağa, diğerleri sola yaslı
+    private static TextFormatFlags Bicim(int sutun) => sutun == TutarSutunu
+        ? (YaziBicimi & ~TextFormatFlags.Left) | TextFormatFlags.Right
+        : YaziBicimi;
 
     protected override void Dispose(bool disposing)
     {

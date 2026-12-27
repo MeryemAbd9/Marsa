@@ -52,12 +52,12 @@ public class MakbuzListesiKarti : YuvarlakPanel
         (_grid, _gorunum) = DxTema.YeniGrid(DeviceDpi);
         // Genişlikler oran olarak kullanılır; en uzun yazı (gemi adı + sefer, şasi no) Araç / Gemi sütununda
         DxTema.SutunEkle(_gorunum, nameof(Satir.MakbuzNo), "Makbuz no", 110, ornekMetin: "MK-0000-00000");
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Ödeme tarihi", 120, ornekMetin: "00.00.0000 00:00");
-        DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110, ornekMetin: "OT-0000-00000");
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Odeyen), "Ödeyen", 120);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 190).MinWidth = S(150);
+        GridColumn tarih = DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Ödeme tarihi", 120, ornekMetin: "00.00.0000 00:00");
+        GridColumn talepNo = DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110, ornekMetin: "OT-0000-00000");
+        GridColumn odeyen = DxTema.SutunEkle(_gorunum, nameof(Satir.Odeyen), "Ödeyen", 120, enAz: 110);
+        DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 190, enAz: 150);
         DxTema.SutunEkle(_gorunum, nameof(Satir.Tutar), "Tutar", 115, sagaYasli: true, ornekMetin: "00.000,00 USD");
-        _tahsilEdenSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.TahsilEden), "Tahsil eden", 125);
+        _tahsilEdenSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.TahsilEden), "Tahsil eden", 125, enAz: 110);
 
         _gorunum.FocusedRowChanged += Gorunum_FocusedRowChanged;
         _gorunum.DoubleClick += (s, e) =>
@@ -71,8 +71,8 @@ public class MakbuzListesiKarti : YuvarlakPanel
             TextRenderer.DrawText(e.Graphics, _bosYazi, _sayiFontu, e.Bounds, Tema.YaziSoluk,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
-        // Dar pencerede diğer sütunlar kesilmesin diye tahsil eden gizlenir (sağ kartta yazar)
-        Resize += (s, e) => _tahsilEdenSutunu.Visible = Width >= S(860);
+        // Dar pencerede diğer sütunlar kesilmesin diye sırayla gizlenir (hepsi sağ kartta yazar)
+        _grid.SizeChanged += (s, e) => DxTema.SutunlariSigdir(_gorunum, _tahsilEdenSutunu, talepNo, odeyen, tarih);
 
         Controls.Add(_grid);
     }

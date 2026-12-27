@@ -15,6 +15,8 @@ public class TalepListesiKarti : YuvarlakPanel
     private readonly GridControl _grid;
     private readonly GridView _gorunum;
     private readonly GridColumn _odeyenSutunu;
+    private readonly GridColumn _turSutunu;
+    private readonly GridColumn _tarihSutunu;
     private readonly GridColumn _durumSutunu;
     private readonly Font _baslikFontu = new("Segoe UI", 12f, FontStyle.Bold);
     private readonly Font _sayiFontu = new("Segoe UI", 9.5f);
@@ -51,10 +53,10 @@ public class TalepListesiKarti : YuvarlakPanel
         (_grid, _gorunum) = DxTema.YeniGrid(DeviceDpi);
         // Numara, tarih ve tutar örnek metinle ölçülür ki dar pencerede kesilmesin
         DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110, ornekMetin: "OT-0000-00000");
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Tarih", 115, ornekMetin: "00.00.0000 00:00");
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tur), "Tür", 55, ornekMetin: "Gemi");
-        _odeyenSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Odeyen), "Ödeyen", 120);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 140);
+        _tarihSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Tarih", 115, ornekMetin: "00.00.0000 00:00");
+        _turSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Tur), "Tür", 55, ornekMetin: "Gemi");
+        _odeyenSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Odeyen), "Ödeyen", 120, enAz: 110);
+        DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 140, enAz: 130);
         DxTema.SutunEkle(_gorunum, nameof(Satir.Tutar), "Tutar", 100, sagaYasli: true, ornekMetin: "00.000,00 USD");
         // Durum renkli etiketle çizilir; etiketin iç boşluğu için biraz daha yer
         _durumSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Durum), "Durum", 110, ornekMetin: "Süresi doldu");
@@ -66,8 +68,8 @@ public class TalepListesiKarti : YuvarlakPanel
             TextRenderer.DrawText(e.Graphics, _bosYazi, _sayiFontu, e.Bounds, Tema.YaziSoluk,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
-        // Dar pencerede diğer sütunlar kesilmesin diye ödeyen gizlenir (detayda zaten yazar)
-        Resize += (s, e) => _odeyenSutunu.Visible = Width >= S(820);
+        // Dar pencerede diğer sütunlar kesilmesin diye sırayla ödeyen, tür ve tarih gizlenir (detayda zaten yazar)
+        _grid.SizeChanged += (s, e) => DxTema.SutunlariSigdir(_gorunum, _odeyenSutunu, _turSutunu, _tarihSutunu);
 
         Controls.Add(_grid);
     }

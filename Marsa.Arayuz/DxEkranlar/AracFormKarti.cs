@@ -9,7 +9,8 @@ namespace Marsa.Arayuz.DxEkranlar;
 
 /// <summary>
 /// Yeni araç kaydı ve bilgi düzeltme formu. Tüccar listede yoksa "+ Yeni" ile araçla birlikte eklenir.
-/// Bütün kurallar AracServisi'nde; form sadece hatayı kırmızı yazıyla gösterir.
+/// Bütün kurallar AracServisi'nde; form sadece hatayı kırmızı mesaj kutusunda gösterir.
+/// Alanlar kendi içinde kayan alanda; hata kutusu ve Kaydet / Vazgeç düğmeleri altta sabit durur.
 /// </summary>
 public class AracFormKarti : YuvarlakPanel
 {
@@ -26,8 +27,9 @@ public class AracFormKarti : YuvarlakPanel
 
     // Satır satır alanlar; bir satırda bir veya iki alan olabilir
     private readonly List<List<(Label Etiket, Control Kutu)>> _satirlar = [];
+    private readonly KaydirmaAlani _kaydirma = new();
     private readonly Label _lblBaslik;
-    private readonly Label _lblHata;
+    private readonly MesajKutusu _hata = new() { Tur = MesajTuru.Hata, Visible = false };
     private readonly TextBox _txtSasiNo = new() { MaxLength = 30, CharacterCasing = CharacterCasing.Upper };
     private readonly AcilirListe _cmbGemi = new();
     private readonly AcilirListe _cmbTuccar = new();
@@ -63,6 +65,7 @@ public class AracFormKarti : YuvarlakPanel
 
         // Bütün kontroller eklenene kadar yerleşim hesaplanmaz
         SuspendLayout();
+        Controls.Add(_kaydirma);
         _lblBaslik = YeniEtiket(13f, FontStyle.Bold, Tema.YaziAna);
 
         SatirEkle(("Şasi no", _txtSasiNo));
@@ -76,8 +79,8 @@ public class AracFormKarti : YuvarlakPanel
         // Yeni tüccar kutuları, açılır listenin yerinde görünür
         _yeniTuccarCercevesi = new GirisCercevesi(_txtYeniTuccar) { KoseYaricapi = S(10) };
         _yeniTelefonCercevesi = new GirisCercevesi(_txtYeniTelefon) { KoseYaricapi = S(10) };
-        Controls.Add(_yeniTuccarCercevesi);
-        Controls.Add(_yeniTelefonCercevesi);
+        _kaydirma.Icerik.Controls.Add(_yeniTuccarCercevesi);
+        _kaydirma.Icerik.Controls.Add(_yeniTelefonCercevesi);
 
         _cmbYontem.Items.AddRange(
         [
@@ -86,10 +89,15 @@ public class AracFormKarti : YuvarlakPanel
         ]);
 
         DugmeEkle(_btnTuccar, "+ Yeni", Tema.Kenarlik, Tema.Kenarlik, (s, e) => TuccarModu(!_tuccarEkleniyor));
+        _kaydirma.Icerik.Controls.Add(_btnTuccar);
         DugmeEkle(_btnKaydet, "Kaydet", Tema.AktifMavi, Tema.AktifTurkuaz, BtnKaydet_Click);
         DugmeEkle(_btnVazgec, "Vazgeç", Tema.Kenarlik, Tema.Kenarlik, (s, e) => Vazgecildi?.Invoke(this, EventArgs.Empty));
 
-        _lblHata = YeniEtiket(9f, FontStyle.Regular, Tema.Hata);
+        Controls.Add(_hata);
+
+        // SuspendLayout sadece bu kartı durdurur, içteki kayan paneli durdurmaz: panele her kontrol eklendiğinde
+        // Layout olayı çalışır. Bu yüzden olay, bütün alanlar oluşturulduktan sonra bağlanır.
+        _kaydirma.Icerik.Layout += (s, e) => AlanlariYerlestir();
         ResumeLayout();
     }
 
@@ -101,7 +109,8 @@ public class AracFormKarti : YuvarlakPanel
         AracFormSecenekleri secenekler = _servisler.AracServisi.FormSecenekleri(_kullanici, _duzeltilenId);
 
         _lblBaslik.Text = duzeltilecek == null ? "Yeni araç" : "Bilgileri düzelt";
-        _lblHata.Text = "";
+        HatayiGoster(null);
+        _kaydirma.BasaDon();
         _txtSasiNo.Text = bilgi?.SasiNo ?? "";
         _txtAgirlik.Text = bilgi?.AgirlikTon.ToString("0.####", Turkce) ?? "";
         _txtDeger.Text = bilgi?.DegerUsd.ToString("0.##", Turkce) ?? "";
@@ -177,8 +186,16 @@ public class AracFormKarti : YuvarlakPanel
         }
         catch (Exception ex)
         {
-            _lblHata.Text = ex.Message;
+            HatayiGoster(ex.Message);
         }
+    }
+
+    // Hata, düğmelerin hemen üstünde kırmızı kutuda görünür; null verilirse kutu gizlenir
+    private void HatayiGoster(string? hata)
+    {
+        _hata.Text = hata ?? "";
+        _hata.Visible = hata != null;
+        PerformLayout();
     }
 
     private static decimal SayiOku(TextBox kutu, string hata)
@@ -210,7 +227,7 @@ public class AracFormKarti : YuvarlakPanel
             UseMnemonic = false,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        Controls.Add(etiket);
+        _kaydirma.Icerik.Controls.Add(etiket);
         return etiket;
     }
 
@@ -225,7 +242,7 @@ public class AracFormKarti : YuvarlakPanel
             etiket.Text = ad;
 
             var cerceve = new GirisCercevesi(icKontrol) { KoseYaricapi = S(10) };
-            Controls.Add(cerceve);
+            _kaydirma.Icerik.Controls.Add(cerceve);
             satir.Add((etiket, cerceve));
             cerceveler.Add(cerceve);
         }
@@ -244,15 +261,38 @@ public class AracFormKarti : YuvarlakPanel
         Controls.Add(dugme);
     }
 
+    // Düğmeler ve hata kutusu kartın altında sabit; kayan alan üstte kalan yerde
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
 
         int x = S(16);
         int genislik = Width - 2 * x;
-        _lblBaslik.SetBounds(x, S(12), genislik, S(28));
+        int y = Height - S(14) - S(40);
+        int yarim = (genislik - S(8)) / 2;
+        _btnVazgec.SetBounds(x, y, yarim, S(40));
+        _btnKaydet.SetBounds(x + genislik - yarim, y, yarim, S(40));
 
-        int y = S(44);
+        // Visible, sayfa gizliyken hep false okunduğu için yazıya bakılır
+        if (_hata.Text.Length > 0)
+        {
+            int yukseklik = _hata.GerekenYukseklik(genislik);
+            y -= S(8) + yukseklik;
+            _hata.SetBounds(x, y, genislik, yukseklik);
+        }
+
+        // Yuvarlak köşelere değmesin diye kenarlardan biraz içeride
+        _kaydirma.SetBounds(S(4), S(6), Width - S(8), Math.Max(0, y - S(14)));
+    }
+
+    // Kayan alanın içindeki başlık ve alanlar (kartın kenarından 16 piksel içeride)
+    private void AlanlariYerlestir()
+    {
+        int x = S(12);
+        int genislik = _kaydirma.Icerik.Width - 2 * x;
+        _lblBaslik.SetBounds(x, S(6), genislik, S(28));
+
+        int y = S(38);
         foreach (var satir in _satirlar)
         {
             // İki alanlı satırda alanlar yan yana, aralarında 8 piksel
@@ -275,10 +315,6 @@ public class AracFormKarti : YuvarlakPanel
         _yeniTelefonCercevesi.SetBounds(x + adGenisligi + S(8), _tuccarCercevesi.Top,
             _tuccarCercevesi.Width - adGenisligi - S(8), S(36));
 
-        _lblHata.SetBounds(x, y, genislik, S(38));
-        y += S(42);
-        int yarim = (genislik - S(8)) / 2;
-        _btnVazgec.SetBounds(x, y, yarim, S(40));
-        _btnKaydet.SetBounds(x + genislik - yarim, y, yarim, S(40));
+        _kaydirma.IcerikYuksekligi(y + S(4));
     }
 }

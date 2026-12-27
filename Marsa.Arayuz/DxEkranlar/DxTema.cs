@@ -97,25 +97,65 @@ public static class DxTema
     /// Örnek metin verilirse (örn. "MK-2026-00000") sütun, bu metin ve başlık kesilmeden sığacak kadar daralabilir, daha fazla değil.
     /// </summary>
     public static GridColumn SutunEkle(GridView gorunum, string alanAdi, string baslik, int genislik, bool sagaYasli = false,
-        string? ornekMetin = null)
+        string? ornekMetin = null, int enAz = 0)
     {
         GridColumn sutun = gorunum.Columns.AddVisible(alanAdi, baslik);
         sutun.Width = genislik;
         sutun.OptionsColumn.AllowEdit = false;
 
-        if (ornekMetin != null)
-        {
-            // Ölçüm ekranın ölçeğinde yapılır; iki yandaki hücre boşluğu ve biraz pay eklenir
-            int yazi = TextRenderer.MeasureText(ornekMetin, gorunum.Appearance.Row.Font).Width;
-            int baslikYazisi = TextRenderer.MeasureText(baslik, gorunum.Appearance.HeaderPanel.Font).Width;
-            sutun.MinWidth = Math.Max(yazi, baslikYazisi) + gorunum.UserCellPadding.Horizontal + 8;
-        }
+        // En küçük genişlik: başlık her zaman sığar; örnek metin verilirse o da sığar; enAz verilirse en az o kadar
+        Font satirFontu = gorunum.Appearance.Row.Font;
+        int yazi = ornekMetin == null ? 0 : TextRenderer.MeasureText(ornekMetin, satirFontu).Width;
+        int baslikYazisi = TextRenderer.MeasureText(baslik, gorunum.Appearance.HeaderPanel.Font).Width;
+        int olcekli = (int)Math.Round(enAz * gorunum.GridControl.DeviceDpi / 96f);
+        sutun.MinWidth = Math.Max(Math.Max(yazi, baslikYazisi) + gorunum.UserCellPadding.Horizontal + 8, olcekli);
 
         HorzAlignment hiza = sagaYasli ? HorzAlignment.Far : HorzAlignment.Near;
         sutun.AppearanceCell.TextOptions.HAlignment = hiza;
         sutun.AppearanceHeader.TextOptions.HAlignment = hiza;
         sutun.AppearanceCell.TextOptions.Trimming = Trimming.EllipsisCharacter;
         return sutun;
+    }
+
+    /// <summary>
+    /// Tablo daralınca sütunların en küçük genişlikleri toplamı sığmıyorsa, verilen sırayla sütun gizler
+    /// (önce en önemsizi). Böylece kalan sütunlar ezilmez, kesilmez. Genişleyince gizlenenler geri gelir.
+    /// </summary>
+    public static void SutunlariSigdir(GridView gorunum, params GridColumn[] gizlenmeSirasi)
+    {
+        GridControl grid = gorunum.GridControl;
+        // Dikey kaydırma çubuğu çıkabilir; onun yeri de düşülür
+        int genislik = grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4;
+        if (genislik <= 0)
+        {
+            return;
+        }
+
+        var gizlenecek = new HashSet<GridColumn>();
+        List<GridColumn> sutunlar = gorunum.Columns.Cast<GridColumn>().OrderBy(s => s.AbsoluteIndex).ToList();
+        int toplam = sutunlar.Sum(s => s.MinWidth);
+        foreach (GridColumn sutun in gizlenmeSirasi)
+        {
+            if (toplam <= genislik)
+            {
+                break;
+            }
+            gizlenecek.Add(sutun);
+            toplam -= sutun.MinWidth;
+        }
+
+        // Sütunlar eklendikleri sırayla yeniden dizilir (gizlenen geri gelince yeri kaymasın)
+        gorunum.BeginUpdate();
+        int sira = 0;
+        foreach (GridColumn sutun in sutunlar)
+        {
+            int yeniSira = gizlenecek.Contains(sutun) ? -1 : sira++;
+            if (sutun.VisibleIndex != yeniSira)
+            {
+                sutun.VisibleIndex = yeniSira;
+            }
+        }
+        gorunum.EndUpdate();
     }
 
     private static void Boya(AppearanceObject gorunus, Color zemin, Color yazi, Font? font = null)

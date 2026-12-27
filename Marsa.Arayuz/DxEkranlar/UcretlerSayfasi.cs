@@ -29,7 +29,8 @@ public class UcretlerSayfasi : Panel
     private readonly AcilirListe _cmbDurum = new();
     private readonly AcilirListe _cmbTur = new();
     private readonly AcilirListe _cmbTarih = new();
-    private readonly Label _lblHata = new();
+    private readonly MesajKutusu _lblHata = new() { Tur = MesajTuru.Hata, BackColor = Tema.Zemin };
+    private readonly Panel _hataAlani = new();
 
     private readonly TableLayoutPanel _talepAlani = new();
     private readonly TableLayoutPanel _makbuzAlani = new();
@@ -48,10 +49,8 @@ public class UcretlerSayfasi : Panel
         _kullanici = kullanici;
         _makbuzlariGorur = YetkiKontrolu.MakbuzlariGorebilir(kullanici.Rol);
 
+        // Sayfa kaymaz: her şey pencereye sığar, sadece listeler ve sağdaki kart kendi içinde kayar
         Padding = new Padding(S(16), S(16), 0, 0);
-        AutoScroll = true;
-        AutoScrollMinSize = new Size(0, S(668));
-        KoyuKaydirma.Uygula(this);
 
         _talepDetayi = new TalepDetayKarti(servisler, kullanici);
 
@@ -121,14 +120,13 @@ public class UcretlerSayfasi : Panel
 
     private void HataEtiketiniKur()
     {
-        _lblHata.Dock = DockStyle.Top;
-        _lblHata.Height = S(36);
-        _lblHata.Font = new Font("Segoe UI", 10f);
-        _lblHata.ForeColor = Tema.Hata;
-        _lblHata.TextAlign = ContentAlignment.MiddleLeft;
-        _lblHata.UseMnemonic = false;
-        _lblHata.Visible = false;
-        Controls.Add(_lblHata);
+        // Kırmızı mesaj kutusu; altında boşluk kalsın diye bir kenar payı paneli içinde durur
+        _lblHata.Dock = DockStyle.Fill;
+        _hataAlani.Dock = DockStyle.Top;
+        _hataAlani.Padding = new Padding(0, 0, S(16), S(12));
+        _hataAlani.Visible = false;
+        _hataAlani.Controls.Add(_lblHata);
+        Controls.Add(_hataAlani);
     }
 
     // Arama kutusu (geniş) ve üç açılır liste
@@ -138,10 +136,11 @@ public class UcretlerSayfasi : Panel
         _suzgecAlani.Height = S(54);
         _suzgecAlani.ColumnCount = 4;
         _suzgecAlani.RowCount = 1;
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(190)));
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(150)));
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, S(170)));
+        // Oranla paylaşılır: pencere daralınca arama kutusu da listeler de birlikte daralır, arama ezilmez
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16));
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 19));
         _suzgecAlani.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(_suzgecAlani);
 
@@ -306,13 +305,15 @@ public class UcretlerSayfasi : Panel
     {
         try
         {
-            _lblHata.Visible = false;
+            _hataAlani.Visible = false;
             islem();
         }
         catch (Exception ex)
         {
             _lblHata.Text = "İşlem yapılamadı: " + ex.Message;
-            _lblHata.Visible = true;
+            int genislik = Math.Max(S(300), ClientSize.Width - Padding.Horizontal - S(16));
+            _hataAlani.Height = _lblHata.GerekenYukseklik(genislik) + _hataAlani.Padding.Vertical;
+            _hataAlani.Visible = true;
         }
     }
 }
