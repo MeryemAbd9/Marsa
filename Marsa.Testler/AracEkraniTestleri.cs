@@ -363,6 +363,38 @@ public class AracEkraniTestleri
         }
     }
 
+    [Theory]
+    [InlineData(KullaniciRolu.SahaGozetmeni, true)]
+    [InlineData(KullaniciRolu.Mudur, true)]
+    [InlineData(KullaniciRolu.SahaSorumlusu, false)]
+    [InlineData(KullaniciRolu.Maliye, false)]
+    [InlineData(KullaniciRolu.RihtimGozetmeni, false)]
+    [InlineData(KullaniciRolu.Tuccar, false)]
+    public void TuccarGuncelle_SadeceAracKaydiYapabilenGunceller(KullaniciRolu rol, bool gunceller)
+    {
+        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler);
+        Tuccar tuccar = _ortam.Tuccarlar.IdIleGetir(1)!;
+        tuccar.Telefon = "111 111 11 11";
+
+        if (gunceller)
+        {
+            tanimlar.TuccarGuncelle(Rol(rol), tuccar);
+        }
+        else
+        {
+            Assert.Throws<UnauthorizedAccessException>(() => tanimlar.TuccarGuncelle(Rol(rol), tuccar));
+        }
+    }
+
+    [Fact]
+    public void TuccarGuncelle_BosAdReddedilir()
+    {
+        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler);
+        var tuccar = new Tuccar { Id = 1, AdSoyad = " " };
+
+        Assert.Throws<ArgumentException>(() => tanimlar.TuccarGuncelle(_ortam.Mudur, tuccar));
+    }
+
     [Fact]
     public void TuccarEkle_BosAdReddedilir()
     {

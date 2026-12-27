@@ -92,12 +92,24 @@ public static class DxTema
         return (grid, gorunum);
     }
 
-    /// <summary>Görünür bir sütun ekler. Genişlik, sütunlar arasındaki oran olarak kullanılır.</summary>
-    public static GridColumn SutunEkle(GridView gorunum, string alanAdi, string baslik, int genislik, bool sagaYasli = false)
+    /// <summary>
+    /// Görünür bir sütun ekler. Genişlik, sütunlar arasındaki oran olarak kullanılır.
+    /// Örnek metin verilirse (örn. "MK-2026-00000") sütun, bu metin ve başlık kesilmeden sığacak kadar daralabilir, daha fazla değil.
+    /// </summary>
+    public static GridColumn SutunEkle(GridView gorunum, string alanAdi, string baslik, int genislik, bool sagaYasli = false,
+        string? ornekMetin = null)
     {
         GridColumn sutun = gorunum.Columns.AddVisible(alanAdi, baslik);
         sutun.Width = genislik;
         sutun.OptionsColumn.AllowEdit = false;
+
+        if (ornekMetin != null)
+        {
+            // Ölçüm ekranın ölçeğinde yapılır; iki yandaki hücre boşluğu ve biraz pay eklenir
+            int yazi = TextRenderer.MeasureText(ornekMetin, gorunum.Appearance.Row.Font).Width;
+            int baslikYazisi = TextRenderer.MeasureText(baslik, gorunum.Appearance.HeaderPanel.Font).Width;
+            sutun.MinWidth = Math.Max(yazi, baslikYazisi) + gorunum.UserCellPadding.Horizontal + 8;
+        }
 
         HorzAlignment hiza = sagaYasli ? HorzAlignment.Far : HorzAlignment.Near;
         sutun.AppearanceCell.TextOptions.HAlignment = hiza;

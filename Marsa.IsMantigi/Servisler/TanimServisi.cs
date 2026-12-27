@@ -29,8 +29,10 @@ public class TanimServisi
         return tuccar;
     }
 
-    public void TuccarGuncelle(Tuccar tuccar)
+    /// <summary>Tüccar bilgisini günceller. Sadece araç kaydı yapabilenler (Saha gözetmeni, Müdür) güncelleyebilir.</summary>
+    public void TuccarGuncelle(Kullanici yapan, Tuccar tuccar)
     {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.AracKaydiYapabilir(yapan.Rol));
         AdKontrol(tuccar.AdSoyad);
         _tuccarlar.Guncelle(tuccar);
     }

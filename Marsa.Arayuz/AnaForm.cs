@@ -23,6 +23,7 @@ public class AnaForm : Form
     private Label _lblHata = null!;
     private Panel _anaSayfa = null!;
     private GemilerSayfasi? _gemilerSayfasi;
+    private IslemlerSayfasi? _islemlerSayfasi;
     private UcretlerSayfasi? _ucretlerSayfasi;
     private TableLayoutPanel _hazirlananSayfa = null!;
     private TableLayoutPanel _kartAlani = null!;
@@ -50,6 +51,7 @@ public class AnaForm : Form
         HazirlananSayfayiOlustur();
         AnaSayfayiOlustur();
         GemilerSayfasiniOlustur();
+        IslemlerSayfasiniOlustur();
         UcretlerSayfasiniOlustur();
         UstCubuguOlustur();
         YanMenuyuOlustur();
@@ -92,6 +94,18 @@ public class AnaForm : Form
         {
             _gemilerSayfasi = new GemilerSayfasi(_servisler, _kullanici) { Dock = DockStyle.Fill, Visible = false };
             Controls.Add(_gemilerSayfasi);
+        }
+    }
+
+    // DevExpress kullanan sayfa; menüsünde "İşlemler" olmayan rol için null gelir
+    private void IslemlerSayfasiniOlustur()
+    {
+        _islemlerSayfasi = DxSayfalari.IslemlerSayfasiOlustur(_servisler, _kullanici);
+        if (_islemlerSayfasi != null)
+        {
+            _islemlerSayfasi.Dock = DockStyle.Fill;
+            _islemlerSayfasi.Visible = false;
+            Controls.Add(_islemlerSayfasi);
         }
     }
 
@@ -449,6 +463,12 @@ public class AnaForm : Form
             _gemilerSayfasi!.Yenile();
         }
 
+        bool islemlerMi = sayfa == MenuSayfasi.Islemler;
+        if (islemlerMi)
+        {
+            _islemlerSayfasi!.Yenile();
+        }
+
         bool ucretlerMi = sayfa == MenuSayfasi.Ucretler;
         if (ucretlerMi)
         {
@@ -460,11 +480,15 @@ public class AnaForm : Form
         {
             _gemilerSayfasi.Visible = gemilerMi;
         }
+        if (_islemlerSayfasi != null)
+        {
+            _islemlerSayfasi.Visible = islemlerMi;
+        }
         if (_ucretlerSayfasi != null)
         {
             _ucretlerSayfasi.Visible = ucretlerMi;
         }
-        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !ucretlerMi;
+        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !islemlerMi && !ucretlerMi;
     }
 
     private MenuOgesi YeniMenuOgesi(string ad, string ikon, int y)

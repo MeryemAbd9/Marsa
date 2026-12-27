@@ -1,0 +1,284 @@
+using System.Globalization;
+using Marsa.Arayuz.Kontroller;
+using Marsa.IsMantigi;
+using Marsa.IsMantigi.Servisler;
+using Marsa.VeriErisim.Enumlar;
+using Marsa.VeriErisim.Varliklar;
+
+namespace Marsa.Arayuz.DxEkranlar;
+
+/// <summary>
+/// Yeni araç kaydı ve bilgi düzeltme formu. Tüccar listede yoksa "+ Yeni" ile araçla birlikte eklenir.
+/// Bütün kurallar AracServisi'nde; form sadece hatayı kırmızı yazıyla gösterir.
+/// </summary>
+public class AracFormKarti : YuvarlakPanel
+{
+    // Açılır listelerde görünen yazı ve kaydın numarası
+    private sealed record Secenek(int Id, string Ad)
+    {
+        public override string ToString() => Ad;
+    }
+
+    private static readonly CultureInfo Turkce = CultureInfo.GetCultureInfo("tr-TR");
+
+    private readonly ServisKurulumu _servisler;
+    private readonly Kullanici _kullanici;
+
+    // Satır satır alanlar; bir satırda bir veya iki alan olabilir
+    private readonly List<List<(Label Etiket, Control Kutu)>> _satirlar = [];
+    private readonly Label _lblBaslik;
+    private readonly Label _lblHata;
+    private readonly TextBox _txtSasiNo = new() { MaxLength = 30, CharacterCasing = CharacterCasing.Upper };
+    private readonly AcilirListe _cmbGemi = new();
+    private readonly AcilirListe _cmbTuccar = new();
+    private readonly IpucluMetinKutusu _txtYeniTuccar = new() { MaxLength = 100, Ipucu = "Yeni tüccarın adı soyadı" };
+    private readonly IpucluMetinKutusu _txtYeniTelefon = new() { MaxLength = 30, Ipucu = "Telefon" };
+    private readonly TextBox _txtAgirlik = new() { MaxLength = 12 };
+    private readonly TextBox _txtDeger = new() { MaxLength = 15 };
+    private readonly AcilirListe _cmbYontem = new();
+    private readonly TextBox _txtTur = new() { MaxLength = 50 };
+    private readonly TextBox _txtRenk = new() { MaxLength = 30 };
+    private readonly ZamanKutusu _zaman = new();
+    private readonly GirisCercevesi _tuccarCercevesi;
+    private readonly GirisCercevesi _yeniTuccarCercevesi;
+    private readonly GirisCercevesi _yeniTelefonCercevesi;
+    private readonly YuvarlakButon _btnTuccar = new();
+    private readonly YuvarlakButon _btnKaydet = new();
+    private readonly YuvarlakButon _btnVazgec = new();
+
+    private int? _duzeltilenId;
+    private bool _tuccarEkleniyor;
+
+    /// <summary>Kayıt başarılı olunca aracın numarasıyla çalışır.</summary>
+    public event Action<int>? Kaydedildi;
+
+    public event EventHandler? Vazgecildi;
+
+    public AracFormKarti(ServisKurulumu servisler, Kullanici kullanici)
+    {
+        _servisler = servisler;
+        _kullanici = kullanici;
+        DolguRengi = Tema.PanelZemini;
+        KenarRengi = Tema.Kenarlik;
+
+        // Bütün kontroller eklenene kadar yerleşim hesaplanmaz
+        SuspendLayout();
+        _lblBaslik = YeniEtiket(13f, FontStyle.Bold, Tema.YaziAna);
+
+        SatirEkle(("Şasi no", _txtSasiNo));
+        SatirEkle(("Geldiği gemi", _cmbGemi));
+        _tuccarCercevesi = SatirEkle(("Tüccar", _cmbTuccar))[0];
+        SatirEkle(("Ağırlık (ton)", _txtAgirlik), ("Araç değeri (USD)", _txtDeger));
+        SatirEkle(("Boşaltma yöntemi", _cmbYontem));
+        SatirEkle(("Tür (isteğe bağlı)", _txtTur), ("Renk (isteğe bağlı)", _txtRenk));
+        SatirEkle(("Saha giriş zamanı", _zaman));
+
+        // Yeni tüccar kutuları, açılır listenin yerinde görünür
+        _yeniTuccarCercevesi = new GirisCercevesi(_txtYeniTuccar) { KoseYaricapi = S(10) };
+        _yeniTelefonCercevesi = new GirisCercevesi(_txtYeniTelefon) { KoseYaricapi = S(10) };
+        Controls.Add(_yeniTuccarCercevesi);
+        Controls.Add(_yeniTelefonCercevesi);
+
+        _cmbYontem.Items.AddRange(
+        [
+            new Secenek((int)BosaltmaYontemi.KendiMotoruyla, AracGorunumu.YontemAdi(BosaltmaYontemi.KendiMotoruyla)),
+            new Secenek((int)BosaltmaYontemi.Mekanizmayla, AracGorunumu.YontemAdi(BosaltmaYontemi.Mekanizmayla))
+        ]);
+
+        DugmeEkle(_btnTuccar, "+ Yeni", Tema.Kenarlik, Tema.Kenarlik, (s, e) => TuccarModu(!_tuccarEkleniyor));
+        DugmeEkle(_btnKaydet, "Kaydet", Tema.AktifMavi, Tema.AktifTurkuaz, BtnKaydet_Click);
+        DugmeEkle(_btnVazgec, "Vazgeç", Tema.Kenarlik, Tema.Kenarlik, (s, e) => Vazgecildi?.Invoke(this, EventArgs.Empty));
+
+        _lblHata = YeniEtiket(9f, FontStyle.Regular, Tema.Hata);
+        ResumeLayout();
+    }
+
+    /// <summary>Formu açar: detay verilmezse yeni kayıt, verilirse düzeltme.</summary>
+    public void Ac(AracDetayi? duzeltilecek)
+    {
+        _duzeltilenId = duzeltilecek?.Satir.Id;
+        AracBilgisi? bilgi = duzeltilecek?.Bilgi;
+        AracFormSecenekleri secenekler = _servisler.AracServisi.FormSecenekleri(_kullanici, _duzeltilenId);
+
+        _lblBaslik.Text = duzeltilecek == null ? "Yeni araç" : "Bilgileri düzelt";
+        _lblHata.Text = "";
+        _txtSasiNo.Text = bilgi?.SasiNo ?? "";
+        _txtAgirlik.Text = bilgi?.AgirlikTon.ToString("0.####", Turkce) ?? "";
+        _txtDeger.Text = bilgi?.DegerUsd.ToString("0.##", Turkce) ?? "";
+        _txtTur.Text = bilgi?.Tur ?? "";
+        _txtRenk.Text = bilgi?.Renk ?? "";
+        _zaman.Zaman = bilgi?.SahaGirisZamani ?? DateTime.Now;
+
+        ListeyiDoldur(_cmbGemi, secenekler.Gemiler.Select(g => new Secenek(g.Id, g.Ad)), bilgi?.GemiId);
+        ListeyiDoldur(_cmbTuccar, secenekler.Tuccarlar.Select(t => new Secenek(t.Id, t.Ad)), bilgi?.TuccarId);
+        // Yeni kayıtta yöntem seçilmemiş gelir (0 = seçilmemiş): kullanıcı bilerek seçsin
+        _cmbYontem.SelectedItem = _cmbYontem.Items.Cast<Secenek>().FirstOrDefault(s => s.Id == (int?)bilgi?.BosaltmaYontemi);
+
+        // Tek gemi varsa yeni kayıtta o seçili gelir
+        if (bilgi == null && _cmbGemi.Items.Count == 1)
+        {
+            _cmbGemi.SelectedIndex = 0;
+        }
+
+        TuccarModu(false);
+        _txtSasiNo.Focus();
+    }
+
+    // Ekran ölçeğine (DPI) göre piksel değeri
+    private int S(int deger) => (int)Math.Round(deger * DeviceDpi / 96f);
+
+    private static void ListeyiDoldur(ComboBox liste, IEnumerable<Secenek> secenekler, int? seciliId)
+    {
+        liste.Items.Clear();
+        liste.Items.AddRange(secenekler.ToArray());
+        liste.SelectedItem = liste.Items.Cast<Secenek>().FirstOrDefault(s => s.Id == seciliId);
+    }
+
+    private static int SeciliId(ComboBox liste) => (liste.SelectedItem as Secenek)?.Id ?? 0;
+
+    // Tüccar ya listeden seçilir ya da adı yazılıp araçla birlikte kaydedilir
+    private void TuccarModu(bool ekleniyor)
+    {
+        _tuccarEkleniyor = ekleniyor;
+        _txtYeniTuccar.Clear();
+        _txtYeniTelefon.Clear();
+        _tuccarCercevesi.Visible = !ekleniyor;
+        _yeniTuccarCercevesi.Visible = ekleniyor;
+        _yeniTelefonCercevesi.Visible = ekleniyor;
+        _btnTuccar.Text = ekleniyor ? "Listeden" : "+ Yeni";
+        _btnTuccar.Invalidate();
+        if (ekleniyor)
+        {
+            _txtYeniTuccar.Focus();
+        }
+    }
+
+    private void BtnKaydet_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            // "1.500" yazısı 1,5 mi 1500 mü belli olmadığı için nokta kabul edilmez
+            decimal agirlik = SayiOku(_txtAgirlik, "Ağırlığı noktasız yazın (örn. 1,5 veya 12).");
+            decimal deger = SayiOku(_txtDeger, "Araç değerini noktasız yazın (örn. 15000 veya 15000,50).");
+            DateTime giris = _zaman.Zaman;
+
+            if (_tuccarEkleniyor)
+            {
+                Tuccar tuccar = _servisler.TanimServisi.TuccarEkle(_kullanici, _txtYeniTuccar.Text,
+                    string.IsNullOrWhiteSpace(_txtYeniTelefon.Text) ? null : _txtYeniTelefon.Text);
+                ListeyiDoldur(_cmbTuccar, _servisler.AracServisi.FormSecenekleri(_kullanici, _duzeltilenId).Tuccarlar
+                    .Select(t => new Secenek(t.Id, t.Ad)), tuccar.Id);
+                TuccarModu(false);
+            }
+
+            var bilgi = new AracBilgisi(_txtSasiNo.Text, _txtTur.Text, _txtRenk.Text, agirlik, deger,
+                (BosaltmaYontemi)SeciliId(_cmbYontem), SeciliId(_cmbGemi), SeciliId(_cmbTuccar), giris);
+            Kaydedildi?.Invoke(AraciKaydet(bilgi));
+        }
+        catch (Exception ex)
+        {
+            _lblHata.Text = ex.Message;
+        }
+    }
+
+    private static decimal SayiOku(TextBox kutu, string hata)
+    {
+        if (!decimal.TryParse(kutu.Text.Trim(), NumberStyles.AllowDecimalPoint, Turkce, out decimal sayi))
+        {
+            throw new ArgumentException(hata);
+        }
+        return sayi;
+    }
+
+    private int AraciKaydet(AracBilgisi bilgi)
+    {
+        if (_duzeltilenId == null)
+        {
+            return _servisler.AracServisi.Kaydet(_kullanici, bilgi).Id;
+        }
+        _servisler.AracServisi.Duzelt(_kullanici, _duzeltilenId.Value, bilgi);
+        return _duzeltilenId.Value;
+    }
+
+    private Label YeniEtiket(float boyut, FontStyle stil, Color renk)
+    {
+        var etiket = new Label
+        {
+            Font = new Font("Segoe UI", boyut, stil),
+            ForeColor = renk,
+            BackColor = Color.Transparent,
+            UseMnemonic = false,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        Controls.Add(etiket);
+        return etiket;
+    }
+
+    // Bir satıra bir veya iki alan ekler; çerçeveleri sırayla verir
+    private List<GirisCercevesi> SatirEkle(params (string Ad, Control IcKontrol)[] alanlar)
+    {
+        var satir = new List<(Label, Control)>();
+        var cerceveler = new List<GirisCercevesi>();
+        foreach (var (ad, icKontrol) in alanlar)
+        {
+            Label etiket = YeniEtiket(9f, FontStyle.Regular, Tema.YaziSoluk);
+            etiket.Text = ad;
+
+            var cerceve = new GirisCercevesi(icKontrol) { KoseYaricapi = S(10) };
+            Controls.Add(cerceve);
+            satir.Add((etiket, cerceve));
+            cerceveler.Add(cerceve);
+        }
+        _satirlar.Add(satir);
+        return cerceveler;
+    }
+
+    private void DugmeEkle(YuvarlakButon dugme, string metin, Color renk1, Color renk2, EventHandler tiklaninca)
+    {
+        dugme.Text = metin;
+        dugme.Renk1 = renk1;
+        dugme.Renk2 = renk2;
+        dugme.KoseYaricapi = S(10);
+        dugme.Font = new Font("Segoe UI Semibold", 9.5f);
+        dugme.Click += tiklaninca;
+        Controls.Add(dugme);
+    }
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+
+        int x = S(16);
+        int genislik = Width - 2 * x;
+        _lblBaslik.SetBounds(x, S(12), genislik, S(28));
+
+        int y = S(44);
+        foreach (var satir in _satirlar)
+        {
+            // İki alanlı satırda alanlar yan yana, aralarında 8 piksel
+            int alanGenisligi = (genislik - (satir.Count - 1) * S(8)) / satir.Count;
+            for (int i = 0; i < satir.Count; i++)
+            {
+                int alanX = x + i * (alanGenisligi + S(8));
+                satir[i].Etiket.SetBounds(alanX, y, alanGenisligi, S(20));
+                satir[i].Kutu.SetBounds(alanX, y + S(21), alanGenisligi, S(36));
+            }
+            y += S(62);
+        }
+
+        // Tüccar satırının sağında ekleme düğmesi durur; yeni tüccar modunda ad ve telefon yan yana
+        int dugmeGenisligi = S(76);
+        _tuccarCercevesi.Width = genislik - dugmeGenisligi - S(8);
+        _btnTuccar.SetBounds(x + genislik - dugmeGenisligi, _tuccarCercevesi.Top, dugmeGenisligi, S(36));
+        int adGenisligi = (_tuccarCercevesi.Width - S(8)) * 3 / 5;
+        _yeniTuccarCercevesi.SetBounds(x, _tuccarCercevesi.Top, adGenisligi, S(36));
+        _yeniTelefonCercevesi.SetBounds(x + adGenisligi + S(8), _tuccarCercevesi.Top,
+            _tuccarCercevesi.Width - adGenisligi - S(8), S(36));
+
+        _lblHata.SetBounds(x, y, genislik, S(38));
+        y += S(42);
+        int yarim = (genislik - S(8)) / 2;
+        _btnVazgec.SetBounds(x, y, yarim, S(40));
+        _btnKaydet.SetBounds(x + genislik - yarim, y, yarim, S(40));
+    }
+}

@@ -51,12 +51,12 @@ public class MakbuzListesiKarti : YuvarlakPanel
 
         (_grid, _gorunum) = DxTema.YeniGrid(DeviceDpi);
         // Genişlikler oran olarak kullanılır; en uzun yazı (gemi adı + sefer, şasi no) Araç / Gemi sütununda
-        DxTema.SutunEkle(_gorunum, nameof(Satir.MakbuzNo), "Makbuz no", 110);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Ödeme tarihi", 120);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110);
+        DxTema.SutunEkle(_gorunum, nameof(Satir.MakbuzNo), "Makbuz no", 110, ornekMetin: "MK-0000-00000");
+        DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Ödeme tarihi", 120, ornekMetin: "00.00.0000 00:00");
+        DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110, ornekMetin: "OT-0000-00000");
         DxTema.SutunEkle(_gorunum, nameof(Satir.Odeyen), "Ödeyen", 120);
         DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 190).MinWidth = S(150);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tutar), "Tutar", 115, sagaYasli: true).MinWidth = S(105);
+        DxTema.SutunEkle(_gorunum, nameof(Satir.Tutar), "Tutar", 115, sagaYasli: true, ornekMetin: "00.000,00 USD");
         _tahsilEdenSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.TahsilEden), "Tahsil eden", 125);
 
         _gorunum.FocusedRowChanged += Gorunum_FocusedRowChanged;

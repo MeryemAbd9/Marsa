@@ -49,13 +49,16 @@ public class TalepListesiKarti : YuvarlakPanel
         Padding = new Padding(S(14), S(54), S(14), S(14));
 
         (_grid, _gorunum) = DxTema.YeniGrid(DeviceDpi);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Tarih", 115);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tur), "Tür", 55);
+        // Numara, tarih ve tutar örnek metinle ölçülür ki dar pencerede kesilmesin
+        DxTema.SutunEkle(_gorunum, nameof(Satir.TalepNo), "Talep no", 110, ornekMetin: "OT-0000-00000");
+        DxTema.SutunEkle(_gorunum, nameof(Satir.Tarih), "Tarih", 115, ornekMetin: "00.00.0000 00:00");
+        DxTema.SutunEkle(_gorunum, nameof(Satir.Tur), "Tür", 55, ornekMetin: "Gemi");
         _odeyenSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Odeyen), "Ödeyen", 120);
         DxTema.SutunEkle(_gorunum, nameof(Satir.Konu), "Araç / Gemi", 140);
-        DxTema.SutunEkle(_gorunum, nameof(Satir.Tutar), "Tutar", 100, sagaYasli: true);
-        _durumSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Durum), "Durum", 110);
+        DxTema.SutunEkle(_gorunum, nameof(Satir.Tutar), "Tutar", 100, sagaYasli: true, ornekMetin: "00.000,00 USD");
+        // Durum renkli etiketle çizilir; etiketin iç boşluğu için biraz daha yer
+        _durumSutunu = DxTema.SutunEkle(_gorunum, nameof(Satir.Durum), "Durum", 110, ornekMetin: "Süresi doldu");
+        _durumSutunu.MinWidth += S(20);
 
         _gorunum.FocusedRowChanged += Gorunum_FocusedRowChanged;
         _gorunum.CustomDrawCell += Gorunum_CustomDrawCell;
@@ -64,7 +67,7 @@ public class TalepListesiKarti : YuvarlakPanel
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
         // Dar pencerede diğer sütunlar kesilmesin diye ödeyen gizlenir (detayda zaten yazar)
-        Resize += (s, e) => _odeyenSutunu.Visible = Width >= S(640);
+        Resize += (s, e) => _odeyenSutunu.Visible = Width >= S(820);
 
         Controls.Add(_grid);
     }
