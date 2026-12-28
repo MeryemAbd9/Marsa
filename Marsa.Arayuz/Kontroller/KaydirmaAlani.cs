@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 
 namespace Marsa.Arayuz.Kontroller;
 
@@ -7,14 +9,24 @@ namespace Marsa.Arayuz.Kontroller;
 /// WinForms'un AutoScroll özelliği kullanılmaz (o, içerik bir an geniş kalınca yatay çubuk da açıyordu):
 /// içerik paneli her zaman alanın genişliğine sığdırılır, kaydırma çubuğunu bu sınıf kendisi çizer.
 /// Böylece yatay kaydırma hiçbir durumda çıkamaz.
+///
+/// İki çalışma şekli vardır:
+/// - Normal (formlar, detay kartları): Icerik paneli içeriğin tamamı boyundadır ve kaydırınca yukarı taşınır.
+///   İçine kutu, tablo gibi kontroller eklenebilir.
+/// - ResimdenCiz = true (sadece kodla çizilen, içinde kontrol olmayan içerik, örn. Yardım): içerik BİR KEZ
+///   bir resme çizilir ve saklanır; kaydırırken sadece resmin görünen kısmı ekrana kopyalanır, yeni çizim yapılmaz.
 /// </summary>
 public class KaydirmaAlani : Panel
 {
     private readonly DikeyCubuk _cubuk;
+    private readonly CizimPaneli _cizimPaneli;
     private int _kayma;
 
+    // İçeriğin toplam yüksekliği (ResimdenCiz açıkken Icerik paneli sadece görünen alan kadardır)
+    private int _yukseklik;
+
     /// <summary>Kayan içerik: genişliği alanın genişliğine eşit tutulur, yüksekliği YukseklikHesabi'ndan gelir.</summary>
-    public Panel Icerik { get; } = new CizimPaneli();
+    public Panel Icerik => _cizimPaneli;
 
     /// <summary>
     /// Verilen içerik genişliğinde içeriğin ne kadar uzun olacağı (piksel).
@@ -30,10 +42,28 @@ public class KaydirmaAlani : Panel
     [DefaultValue(false)]
     public bool OdaklananiGoster { get; set; }
 
+    /// <summary>
+    /// true ise içerik (Icerik.Paint) bir kez resme çizilip saklanır, kaydırma sadece resmi kopyalar.
+    /// Sadece içinde kontrol OLMAYAN, tamamen kodla çizilen içerikte açılır; YukseklikHesabi da verilmelidir.
+    /// Bu modda fare konumu Icerik'e göre değil görünen alana göredir: IcerikNoktasi ile çevrilir.
+    /// İçerik değişince (soru açılınca vb.) Yenile() çağrılır; resim o zaman yeniden çizilir.
+    /// </summary>
+    [DefaultValue(false)]
+    public bool ResimdenCiz
+    {
+        get => _cizimPaneli.ResimModu;
+        set
+        {
+            _cizimPaneli.ResimModu = value;
+            Yerlestir();
+        }
+    }
+
     public KaydirmaAlani()
     {
-        // Çubuk önce oluşturulur: Controls.Add yerleşimi hemen çalıştırır ve Yerlestir çubuğu kullanır
+        // Çubuk ve içerik önce oluşturulur: Controls.Add yerleşimi hemen çalıştırır ve Yerlestir ikisini de kullanır
         _cubuk = new DikeyCubuk(this) { Visible = false };
+        _cizimPaneli = new CizimPaneli(this);
 
         AutoScroll = false;
         BackColor = Tema.PanelZemini;
@@ -58,11 +88,18 @@ public class KaydirmaAlani : Panel
     private int CubukGenisligi => SystemInformation.GetVerticalScrollBarWidthForDpi(DeviceDpi);
 
     // En fazla ne kadar kayabilir (içerik alandan kısaysa 0)
-    private int EnFazlaKayma => Math.Max(0, Icerik.Height - ClientSize.Height);
+    private int EnFazlaKayma => Math.Max(0, _yukseklik - ClientSize.Height);
 
-    /// <summary>İçerik değişti (yeni kayıt, yazı uzadı): yükseklik yeniden hesaplanır.</summary>
+    /// <summary>
+    /// Icerik üzerindeki fare konumunu içeriğin kendi koordinatına çevirir (tıklanan soruyu bulmak için).
+    /// Normal modda Icerik zaten taşındığı için konum aynen döner.
+    /// </summary>
+    public Point IcerikNoktasi(Point nokta) => ResimdenCiz ? new Point(nokta.X, nokta.Y + _kayma) : nokta;
+
+    /// <summary>İçerik değişti (yeni kayıt, yazı uzadı, soru açıldı): yükseklik yeniden hesaplanır, içerik yeniden çizilir.</summary>
     public void Yenile()
     {
+        _cizimPaneli.ResmiAt();
         Yerlestir();
         Icerik.Invalidate();
     }
@@ -80,23 +117,39 @@ public class KaydirmaAlani : Panel
     // İçeriğin genişliği hiçbir zaman alanın genişliğini geçmez.
     private void Yerlestir()
     {
+        // Kurucu bitmeden (Controls.Add sırasında) çağrılabilir
+        if (_cizimPaneli == null)
+        {
+            return;
+        }
+
         int genislik = ClientSize.Width;
-        int yukseklik = YukseklikHesabi?.Invoke(genislik) ?? Icerik.Height;
+        int eskiYukseklik = ResimdenCiz ? _yukseklik : Icerik.Height;
+        int yukseklik = YukseklikHesabi?.Invoke(genislik) ?? eskiYukseklik;
         bool cubukGerekli = yukseklik > ClientSize.Height;
         if (cubukGerekli)
         {
             genislik -= CubukGenisligi;
             yukseklik = YukseklikHesabi?.Invoke(genislik) ?? yukseklik;
         }
+        _yukseklik = yukseklik;
 
         // Pencere büyüyüp içerik kısalınca boşluk kalmasın
-        _kayma = Math.Clamp(_kayma, 0, Math.Max(0, yukseklik - ClientSize.Height));
-        bool kaydi = Icerik.Top != -_kayma;
-        Icerik.SetBounds(0, -_kayma, Math.Max(0, genislik), yukseklik);
-        if (kaydi)
+        _kayma = Math.Clamp(_kayma, 0, EnFazlaKayma);
+        if (ResimdenCiz)
         {
-            // Pencere büyüyünce içerik aşağı kaydıysa eski çizim kalmasın
-            Icerik.Invalidate(true);
+            // Panel sadece görünen alan kadar ve hiç taşınmaz; resim boyu değişirse çizimde yeniden yapılır
+            Icerik.SetBounds(0, 0, Math.Max(0, genislik), ClientSize.Height);
+            Icerik.Invalidate();
+        }
+        else
+        {
+            bool kaydi = Icerik.Top != -_kayma;
+            Icerik.SetBounds(0, -_kayma, Math.Max(0, genislik), yukseklik);
+            if (kaydi)
+            {
+                GoruneniCiz();
+            }
         }
 
         _cubuk.Visible = cubukGerekli;
@@ -108,25 +161,33 @@ public class KaydirmaAlani : Panel
     public void Kaydir(int kayma)
     {
         kayma = Math.Clamp(kayma, 0, EnFazlaKayma);
-        if (kayma == _kayma && Icerik.Top == -kayma)
+        if (kayma == _kayma && (ResimdenCiz || Icerik.Top == -kayma))
         {
             return;
         }
         _kayma = kayma;
-        Icerik.Top = -_kayma;
-        TamamenYenidenCiz();
+
+        if (ResimdenCiz)
+        {
+            // Yeni çizim yok: saklanan resmin başka bir kısmı kopyalanır (çok hızlı, bu yüzden hemen yapılır)
+            Icerik.Invalidate();
+            Icerik.Update();
+        }
+        else
+        {
+            // Panel taşınır (Windows eski pikselleri yeni yere kopyalar), sonra SADECE görünen kısım
+            // hemen üstüne çizilir. Böylece ne boş alan görünür ne de eski çizim kalır.
+            Icerik.Top = -_kayma;
+            GoruneniCiz();
+        }
         _cubuk.Invalidate();
+        _cubuk.Update();
     }
 
-    // Panel taşınınca Windows eski pikselleri yeni yere kopyalar ve sadece yeni açılan şeridi çizdirir.
-    // Kodla çizilen içerikte bu kopya eski çizimi yerinde bırakabiliyor (yazılar üst üste biniyordu).
-    // Bu yüzden kaydırmadan sonra görünen içeriğin tamamı (içindeki kutular dahil) hemen yeniden çizilir.
-    // İçerik paneli çift tamponlu olduğu için bu titreme yapmaz.
-    private void TamamenYenidenCiz()
+    // Normal modda içeriğin sadece görünen kısmı (ve oradaki kutular) hemen yeniden çizilir
+    private void GoruneniCiz()
     {
-        Invalidate();
-        Icerik.Invalidate(true);
-        Update();
+        Icerik.Invalidate(new Rectangle(0, _kayma, Icerik.Width, ClientSize.Height), true);
         Icerik.Update();
     }
 
@@ -171,13 +232,102 @@ public class KaydirmaAlani : Panel
         }
     }
 
-    // Titremesin diye çift tamponlu çizim yapan panel
+    /// <summary>
+    /// Kayan içerik paneli (çift tamponlu: titremez).
+    /// Normal modda WinForms'un çizimi aynen kullanılır (Icerik.Paint içeriğin kendi koordinatında çizer).
+    /// Resim modunda içerik bir kez resme çizilir, sonra hep o resimden kopyalanır; panel görünen alan kadar
+    /// olduğu için çift tampon da küçüktür.
+    /// </summary>
     private sealed class CizimPaneli : Panel
     {
-        public CizimPaneli()
+        private readonly KaydirmaAlani _alan;
+        private Bitmap? _resim;
+
+        public CizimPaneli(KaydirmaAlani alan)
         {
+            _alan = alan;
             DoubleBuffered = true;
             ResizeRedraw = true;
+        }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ResimModu { get; set; }
+
+        /// <summary>Saklanan resim atılır; bir sonraki çizimde içerik yeniden resme çizilir.</summary>
+        public void ResmiAt()
+        {
+            _resim?.Dispose();
+            _resim = null;
+        }
+
+        // Resim modunda Icerik.Paint ekrana değil resme çizer (ResimdenKopyala içinde); ekrana resim kopyalanır.
+        // Not: bu panelde saydam alt kontrol (etiket, yuvarlak düğme) varsa onların istediği çizim de buradan
+        // geçer; resim modunda alt kontrol olmadığı için bu sadece normal modda olur ve normal yoldan gider.
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (ResimModu)
+            {
+                ResimdenKopyala(e);
+            }
+            else
+            {
+                base.OnPaint(e);
+            }
+        }
+
+        // Resim modu: resim yoksa (veya boyu değiştiyse) içerik bir kez çizilir; sonra görünen kısım kopyalanır
+        private void ResimdenKopyala(PaintEventArgs e)
+        {
+            int genislik = Math.Max(1, Width);
+            int yukseklik = Math.Max(1, _alan._yukseklik);
+            if (_resim == null || _resim.Width != genislik || _resim.Height != yukseklik)
+            {
+                ResmiAt();
+                // Saydamlıksız biçim: TextRenderer (GDI) saydam resme yazınca yazı pikselleri saydam kalıyor
+                _resim = new Bitmap(genislik, yukseklik, PixelFormat.Format32bppRgb);
+                // Resmin çözünürlüğü ekranınki olsun (yazılar ekrandakiyle aynı boyda çizilir)
+                _resim.SetResolution(e.Graphics.DpiX, e.Graphics.DpiY);
+                using Graphics rg = Graphics.FromImage(_resim);
+                var tumu = new Rectangle(0, 0, genislik, yukseklik);
+                using (var zemin = new SolidBrush(BackColor))
+                {
+                    rg.FillRectangle(zemin, tumu);
+                }
+                base.OnPaint(new PaintEventArgs(rg, tumu));    // Icerik.Paint olayı resme çizer
+            }
+
+            Rectangle hedef = Rectangle.Intersect(e.ClipRectangle, ClientRectangle);
+            if (hedef.Width <= 0 || hedef.Height <= 0)
+            {
+                return;
+            }
+
+            // Resmin bittiği yerin altı (içerik alandan kısaysa) düz zeminle doldurulur
+            using (var zemin = new SolidBrush(BackColor))
+            {
+                e.Graphics.FillRectangle(zemin, hedef);
+            }
+            var kaynak = new Rectangle(hedef.X, hedef.Y + _alan._kayma, hedef.Width, hedef.Height);
+            kaynak.Intersect(new Rectangle(0, 0, _resim.Width, _resim.Height));
+            if (kaynak.Width <= 0 || kaynak.Height <= 0)
+            {
+                return;
+            }
+            // Bire bir kopya: büyütme/yumuşatma yapılmaz (yazılar bulanıklaşmasın)
+            e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+            e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            e.Graphics.CompositingMode = CompositingMode.SourceCopy;
+            var ekrandaki = new Rectangle(kaynak.X, kaynak.Y - _alan._kayma, kaynak.Width, kaynak.Height);
+            e.Graphics.DrawImage(_resim, ekrandaki, kaynak, GraphicsUnit.Pixel);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                ResmiAt();
+            }
+            base.Dispose(disposing);
         }
     }
 
@@ -205,7 +355,7 @@ public class KaydirmaAlani : Panel
         // Tutamacın boyu görünen kısmın içeriğe oranı kadar; yeri kaymaya göre
         private Rectangle Tutamac()
         {
-            int icerik = Math.Max(1, _alan.Icerik.Height);
+            int icerik = Math.Max(1, _alan._yukseklik);
             int gorunen = _alan.ClientSize.Height;
             int boy = Math.Clamp(Height * gorunen / icerik, S(24), Height);
             int bosYol = Height - boy;
@@ -223,7 +373,7 @@ public class KaydirmaAlani : Panel
                 return;
             }
 
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             int yaricap = Math.Max(1, tutamac.Width / 2);
             using var yol = Sekiller.YuvarlakDikdortgen(tutamac, yaricap);
             // Fare üstündeyken veya sürüklenirken biraz açılır

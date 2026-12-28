@@ -53,10 +53,14 @@ public class YardimSayfasi : Panel
         KartHazirla(_solKart, _solAlan, genislik => SolCiz(null, genislik), g => SolCiz(g, _solAlan.Icerik.Width));
         KartHazirla(_sagKart, _sagAlan, genislik => SagCiz(null, genislik), g => SagCiz(g, _sagAlan.Icerik.Width));
 
-        // Soruya tıklayınca cevap açılır / kapanır; soru üstünde el imleci
-        _solAlan.Icerik.MouseClick += (s, e) => SoruyaTiklandi(e.Location);
+        // Soruya tıklayınca cevap açılır / kapanır; soru üstünde el imleci.
+        // İçerik resimden kopyalandığı için fare konumu önce içeriğin kendi koordinatına çevrilir.
+        _solAlan.Icerik.MouseClick += (s, e) => SoruyaTiklandi(_solAlan.IcerikNoktasi(e.Location));
         _solAlan.Icerik.MouseMove += (s, e) =>
-            _solAlan.Icerik.Cursor = _soruAlanlari.Any(a => a.Alan.Contains(e.Location)) ? Cursors.Hand : Cursors.Default;
+        {
+            Point nokta = _solAlan.IcerikNoktasi(e.Location);
+            _solAlan.Icerik.Cursor = _soruAlanlari.Any(a => a.Alan.Contains(nokta)) ? Cursors.Hand : Cursors.Default;
+        };
 
         _tablo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 200f / 3));
         _tablo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
@@ -109,6 +113,9 @@ public class YardimSayfasi : Panel
         alan.BackColor = Tema.PanelZemini;
         alan.Icerik.BackColor = Tema.PanelZemini;
         alan.YukseklikHesabi = yukseklik;
+        // Yardım tamamen kodla çizilir: içerik bir kez resme çizilir, kaydırırken sadece resim kopyalanır.
+        // Resim sadece soru açılıp kapanınca (Yenile) veya genişlik değişince yeniden çizilir.
+        alan.ResimdenCiz = true;
         alan.Icerik.Paint += (s, e) => ciz(e.Graphics);
         kart.Controls.Add(alan);
     }
@@ -171,8 +178,30 @@ public class YardimSayfasi : Panel
 
     // ---------- Çizim: g null ise sadece ölçülür ----------
 
-    private int YaziYuksekligi(string metin, Font font, int genislik) =>
-        genislik <= 0 ? 0 : TextRenderer.MeasureText(metin, font, new Size(genislik, int.MaxValue), Bicim).Height;
+    // Ölçülen yazı yükseklikleri saklanır: kaydırırken her çizimde aynı yazılar yeniden ölçülmez.
+    // Genişlik de anahtarda olduğu için pencere boyu değişince yeni genişlik ayrıca ölçülür.
+    private readonly Dictionary<(string Metin, Font Font, int Genislik), int> _yukseklikler = [];
+
+    private int YaziYuksekligi(string metin, Font font, int genislik)
+    {
+        if (genislik <= 0)
+        {
+            return 0;
+        }
+        if (!_yukseklikler.TryGetValue((metin, font, genislik), out int yukseklik))
+        {
+            if (_yukseklikler.Count > 5000)
+            {
+                _yukseklikler.Clear();    // pencere çok kez boyutlanırsa bellek büyümesin
+            }
+            yukseklik = TextRenderer.MeasureText(metin, font, new Size(genislik, int.MaxValue), Bicim).Height;
+            _yukseklikler[(metin, font, genislik)] = yukseklik;
+        }
+        return yukseklik;
+    }
+
+    // Kutu ekranın görünen kısmında değilse çizilmez (sadece yüksekliği sayılır)
+    private static bool Gorunmuyor(Graphics g, Rectangle alan) => !g.ClipBounds.IntersectsWith(alan);
 
     // Yazıyı çizer (g varsa) ve yüksekliğini verir
     private int Yazi(Graphics? g, string metin, Font font, Color renk, int x, int y, int genislik)
@@ -265,7 +294,7 @@ public class YardimSayfasi : Panel
                      + YaziYuksekligi(bolum.Aciklama, YaziFontu, yaziGenislik)
                      + bolum.Adimlar.Sum(a => S(6) + YaziYuksekligi(a, YaziFontu, yaziGenislik - madde));
         int yukseklik = Math.Max(ikon, icerik) + 2 * ic;
-        if (g == null)
+        if (g == null || Gorunmuyor(g, new Rectangle(x, y, genislik, yukseklik)))
         {
             return yukseklik;
         }
@@ -308,7 +337,12 @@ public class YardimSayfasi : Panel
         {
             return yukseklik;
         }
+        // Tıklama alanı görünmese de kaydedilir (kaydırınca tıklanabilsin), çizim sadece görünende yapılır
         _soruAlanlari.Add((new Rectangle(x, y, genislik, yukseklik), sira));
+        if (Gorunmuyor(g, new Rectangle(x, y, genislik, yukseklik)))
+        {
+            return yukseklik;
+        }
 
         Kutu(g, new Rectangle(x, y, genislik, yukseklik), acik ? Tema.FareUzeri : Tema.Zemin,
             acik ? Color.FromArgb(150, Tema.Vurgu) : Tema.Kenarlik);
