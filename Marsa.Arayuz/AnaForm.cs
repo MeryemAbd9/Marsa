@@ -19,7 +19,6 @@ public class AnaForm : Form
     private readonly List<MenuOgesi> _menuOgeleri = [];
 
     private Label _lblTarih = null!;
-    private Label _lblSayfaBasligi = null!;
     private Label _lblHata = null!;
     private Panel _anaSayfa = null!;
     private GemilerSayfasi? _gemilerSayfasi;
@@ -29,7 +28,7 @@ public class AnaForm : Form
     private AyarlarSayfasi? _ayarlarSayfasi;
     private BildirimZili _zil = null!;
     private readonly Dictionary<MenuSayfasi, MenuOgesi> _menuSayfalari = [];
-    private TableLayoutPanel _hazirlananSayfa = null!;
+    private YardimSayfasi _yardimSayfasi = null!;
     private TableLayoutPanel _kartAlani = null!;
     private LimanDetayKarti _limanDetayKarti = null!;
     private LimanDurumKarti _limanDurumKarti = null!;
@@ -56,7 +55,7 @@ public class AnaForm : Form
         DoubleBuffered = true;
 
         // Dock sırası: son eklenen önce yerleşir. Menü tüm yüksekliği, içerik kalan yeri alır.
-        HazirlananSayfayiOlustur();
+        YardimSayfasiniOlustur();
         AnaSayfayiOlustur();
         GemilerSayfasiniOlustur();
         IslemlerSayfasiniOlustur();
@@ -78,27 +77,11 @@ public class AnaForm : Form
     // Ekran ölçeğine (DPI) göre piksel değeri
     private int S(int deger) => (int)Math.Round(deger * DeviceDpi / 96f);
 
-    // Henüz yapılmamış sayfalarda görünen alan
-    private void HazirlananSayfayiOlustur()
+    // Yardım sayfası bütün rollerde vardır (içeriği role göre değişir)
+    private void YardimSayfasiniOlustur()
     {
-        _hazirlananSayfa = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 2
-        };
-        _hazirlananSayfa.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        _hazirlananSayfa.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        _hazirlananSayfa.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        Controls.Add(_hazirlananSayfa);
-
-        _lblSayfaBasligi = YeniEtiket("", 26f, FontStyle.Bold, Tema.YaziAna, ContentAlignment.BottomCenter);
-        _lblSayfaBasligi.Dock = DockStyle.Fill;
-        _hazirlananSayfa.Controls.Add(_lblSayfaBasligi, 0, 0);
-
-        var lblBilgi = YeniEtiket("Bu ekran hazırlanıyor", 12f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.TopCenter);
-        lblBilgi.Dock = DockStyle.Fill;
-        _hazirlananSayfa.Controls.Add(lblBilgi, 0, 1);
+        _yardimSayfasi = new YardimSayfasi(_servisler, _kullanici) { Dock = DockStyle.Fill, Visible = false };
+        Controls.Add(_yardimSayfasi);
     }
 
     // Sayfa sadece menüsünde "Gemiler" olan roller için kurulur
@@ -586,8 +569,6 @@ public class AnaForm : Form
             oge.Aktif = oge == secilen;
         }
 
-        _lblSayfaBasligi.Text = secilen.Text;
-
         bool anaSayfaMi = sayfa == MenuSayfasi.AnaSayfa;
         if (anaSayfaMi)
         {
@@ -623,9 +604,15 @@ public class AnaForm : Form
         {
             _ayarlarSayfasi!.Yenile();
         }
+        bool yardimMi = sayfa == MenuSayfasi.Yardim;
+        if (yardimMi)
+        {
+            _yardimSayfasi.Yenile();
+        }
         BildirimleriYenile();
 
         _anaSayfa.Visible = anaSayfaMi;
+        _yardimSayfasi.Visible = yardimMi;
         if (_ayarlarSayfasi != null)
         {
             _ayarlarSayfasi.Visible = ayarlarMi;
@@ -646,7 +633,6 @@ public class AnaForm : Form
         {
             _raporlarSayfasi.Visible = raporlarMi;
         }
-        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !islemlerMi && !ucretlerMi && !raporlarMi && !ayarlarMi;
     }
 
     private MenuOgesi YeniMenuOgesi(string ad, string ikon, int y)
@@ -662,7 +648,8 @@ public class AnaForm : Form
         };
     }
 
-    private static (string Ad, string Ikon) SayfaBilgisi(MenuSayfasi sayfa)
+    /// <summary>Menüdeki ad ve ikon (Yardım sayfası da aynı ikonları kullanır).</summary>
+    internal static (string Ad, string Ikon) SayfaBilgisi(MenuSayfasi sayfa)
     {
         return sayfa switch
         {

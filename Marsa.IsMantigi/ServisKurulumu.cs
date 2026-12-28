@@ -24,6 +24,7 @@ public class ServisKurulumu
     public GirisServisi GirisServisi { get; }
     public KayitServisi KayitServisi { get; }
     public YonetimServisi YonetimServisi { get; }
+    public YardimServisi YardimServisi { get; }
     public OzetServisi OzetServisi { get; }
     public TahsilatServisi TahsilatServisi { get; }
     public RaporServisi RaporServisi { get; }
@@ -62,6 +63,7 @@ public class ServisKurulumu
         GirisServisi = new GirisServisi(kullanicilar);
         KayitServisi = new KayitServisi(kullanicilar, tuccarlar);
         YonetimServisi = new YonetimServisi(kullanicilar, tuccarlar, acenteler, araclar, gemiler, new Repository<Tarife>(db));
+        YardimServisi = new YardimServisi(AyarServisi);
         OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar,
             rihtimlar, new Repository<OdemeTalebiKalemi>(db));
         TahsilatServisi = new TahsilatServisi(talepler, makbuzlar, araclar, gemiler, tuccarlar, acenteler,

@@ -100,7 +100,7 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
 
 ## 8. Durum
 Bitti: varlıklar, enumlar, DbContext, migration'lar, başlangıç verisi, hesaplayıcılar (rıhtım, araç), testler (21 test geçiyor), repository'ler, servisler (Ayar, Ucret, Giris, Kullanici, OdemeTalebi, Makbuz, Arac, Gemi, Tanim), `ServisKurulumu`, Arayuz projesi ve tam ekran giriş arka planı.
-Sonra eklenenler: giriş, ana ekran, gemi/araç/talep/makbuz ekranları, raporlar, yapay zekâ asistanı, setup, Ayarlar ekranı (kullanıcılar, tüccarlar, acenteler, tarifeler), tüccar kaydı ve şifre talepleri.
+Sonra eklenenler: giriş, ana ekran, gemi/araç/talep/makbuz ekranları, raporlar, yapay zekâ asistanı, setup, Ayarlar ekranı (kullanıcılar, tüccarlar, acenteler, tarifeler), tüccar kaydı ve şifre talepleri, Yardım ekranı (role göre ekran rehberi ve sık sorulan sorular; kural sayıları ayarlardan, `YardimServisi`).
 Sıradaki: README ve rapor.
 
 ## 9. Öğrenciyle çalışma şekli
@@ -114,3 +114,4 @@ Sıradaki: README ve rapor.
 - **Gemi gecikmesi ödeme yapılmadığı için büyümemeli.** Ödeme aynı gün zorunludur; ödenmezse hukuki süreç başlar. Teslimden sonra liman işleyişine göre değiştirilecek. (Şu an rıhtım ücreti, ödeme yapılmadıkça gecikme günleriyle artmaya devam ediyor.)
 - **Pencere sadece belirli boyutlarda küçültülebiliyor.** Gerçek kullanımdan önce düzeltilecek.
 - **Yapay zekâ anahtarı Ayarlar ekranından girilebilsin**, böylece ek program kurmak gerekmesin (şu an sadece `MARSA_YZ_ANAHTARI` ortam değişkeni; yoksa Ollama gerekiyor).
+- **Müdürün kendi şifresini değiştirebileceği ekran.** Şu an müdür kendi şifresini sıfırlayamıyor ve programda kendi şifresini değiştireceği bir ekran yok.
