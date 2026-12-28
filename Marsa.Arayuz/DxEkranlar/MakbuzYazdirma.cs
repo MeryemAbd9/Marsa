@@ -48,7 +48,8 @@ public static class MakbuzYazdirma
         {
             Size = new Size(boyut, boyut),
             BackColor = Color.White,
-            CizgiRengi = Tema.AktifMavi
+            // Beyaz kâğıt için eski koyu mavi (ekran teması değişse de PDF belgeleri aynı kalır)
+            CizgiRengi = ColorTranslator.FromHtml("#0C5283")
         };
         logo.DrawToBitmap(resim, new Rectangle(0, 0, boyut, boyut));
         return resim;

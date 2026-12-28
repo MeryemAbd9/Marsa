@@ -51,9 +51,9 @@ public class SifreBelirlemeFormu : Form
         _sifreCercevesi = new GirisCercevesi(_txtSifre) { KoseYaricapi = S(10) };
         _tekrarCercevesi = new GirisCercevesi(_txtTekrar) { KoseYaricapi = S(10) };
 
-        DugmeHazirla(_btnKaydet, "Kaydet ve devam et", Tema.AktifMavi, Tema.AktifTurkuaz);
+        DugmeHazirla(_btnKaydet, "Kaydet ve devam et", Tema.VurguKoyu, Tema.VurguKoyu);
         _btnKaydet.Click += (s, e) => Kaydet();
-        DugmeHazirla(_btnVazgec, "Vazgeç", Tema.Kenarlik, Tema.Kenarlik);
+        DugmeHazirla(_btnVazgec, "Vazgeç", Tema.IcZemin, Tema.IcZemin);
         _btnVazgec.Click += (s, e) => Close();
 
         Controls.AddRange([_logo, _lblBaslik, _lblAciklama, _lblSifre, _sifreCercevesi,

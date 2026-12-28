@@ -62,7 +62,7 @@ public class BildirimZili : Control
 
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using (GraphicsPath yol = Sekiller.YuvarlakDikdortgen(alan, cap / 2))
-        using (var firca = new SolidBrush(Color.FromArgb(220, 53, 69)))
+        using (var firca = new SolidBrush(Tema.Rozet))
         {
             e.Graphics.FillPath(firca, yol);
         }

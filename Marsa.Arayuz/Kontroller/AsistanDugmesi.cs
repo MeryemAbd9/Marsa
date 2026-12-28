@@ -20,7 +20,7 @@ public class AsistanDugmesi : Control
     {
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint
                | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-        BackColor = Tema.AktifMavi;
+        BackColor = Tema.VurguKoyu;
         Cursor = Cursors.Hand;
     }
 
@@ -62,12 +62,14 @@ public class AsistanDugmesi : Control
         }
 
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        float acik = _fareUzerinde ? 0.25f : 0f;
-        using var firca = new LinearGradientBrush(ClientRectangle,
-            ControlPaint.Light(Tema.AktifMavi, acik), ControlPaint.Light(Tema.AktifTurkuaz, acik), 45f);
+        // Düz koyu turkuaz daire ve ince turkuaz kenar (parlak degrade yok)
+        Color dolgu = _fareUzerinde ? ControlPaint.Light(Tema.VurguKoyu, 0.2f) : Tema.VurguKoyu;
+        using var firca = new SolidBrush(dolgu);
         e.Graphics.FillEllipse(firca, 0, 0, Width - 1, Height - 1);
+        using var kalem = new Pen(Color.FromArgb(170, Tema.Vurgu), Math.Max(1f, Width / 40f));
+        e.Graphics.DrawEllipse(kalem, 1, 1, Width - 3, Height - 3);
 
-        TextRenderer.DrawText(e.Graphics, _acik ? KapatIkonu : RobotIkonu, _ikonFontu, ClientRectangle, Color.White,
+        TextRenderer.DrawText(e.Graphics, _acik ? KapatIkonu : RobotIkonu, _ikonFontu, ClientRectangle, Tema.YaziAna,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }

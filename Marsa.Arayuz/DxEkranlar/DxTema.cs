@@ -67,26 +67,37 @@ public static class DxTema
         // yanındaki sola yaslı sütun bitişik görünmesin diye iki yana boşluk verilir
         int bosluk = S(10);
         gorunum.UserCellPadding = new Padding(bosluk, 0, bosluk, 0);
-        gorunum.CustomDrawColumnHeader += (s, e) =>
-        {
-            if (e.Column != null)
-            {
-                e.Info.CaptionRect = new Rectangle(e.Bounds.X + bosluk, e.Info.CaptionRect.Y,
-                    e.Bounds.Width - 2 * bosluk, e.Info.CaptionRect.Height);
-            }
-        };
-
         // Renkler (Tema'dan)
         var satirFontu = new Font("Segoe UI", yaziBoyutu);
         var baslikFontu = new Font("Segoe UI Semibold", yaziBoyutu);
 
+        // Düz görünüm başlık hücrelerinin kenarını kendi parlak mavisiyle çizer (BorderColor'ı dinlemez).
+        // Bu yüzden başlık burada kendimiz çizilir: kenarsız koyu zemin + soluk yazı.
+        gorunum.CustomDrawColumnHeader += (s, e) =>
+        {
+            using (var zemin = new SolidBrush(Tema.IcZemin))
+            {
+                e.Cache.FillRectangle(zemin, e.Bounds);
+            }
+            if (e.Column != null)
+            {
+                var alan = new Rectangle(e.Bounds.X + bosluk, e.Bounds.Y, e.Bounds.Width - 2 * bosluk, e.Bounds.Height);
+                var bicim = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis
+                          | (e.Column.AppearanceHeader.TextOptions.HAlignment == HorzAlignment.Far
+                              ? TextFormatFlags.Right : TextFormatFlags.Left);
+                TextRenderer.DrawText(e.Cache.Graphics, e.Column.GetCaption(), baslikFontu, alan, Tema.YaziSoluk, bicim);
+            }
+            e.Handled = true;
+        };
+
         Boya(gorunum.Appearance.Empty, Tema.PanelZemini, Tema.YaziSoluk);
         Boya(gorunum.Appearance.Row, Tema.PanelZemini, Tema.YaziAna, satirFontu);
-        Boya(gorunum.Appearance.FocusedRow, Tema.AktifMavi, Tema.YaziAna, satirFontu);
-        Boya(gorunum.Appearance.SelectedRow, Tema.AktifMavi, Tema.YaziAna, satirFontu);
-        Boya(gorunum.Appearance.HideSelectionRow, Tema.AktifMavi, Tema.YaziAna, satirFontu);
-        Boya(gorunum.Appearance.HeaderPanel, Tema.Zemin, Tema.YaziSoluk, baslikFontu);
-        gorunum.Appearance.HeaderPanel.BorderColor = Tema.Zemin;
+        // Seçili satır parlak mavi değil: hafif turkuaz tonlu koyu zemin
+        Boya(gorunum.Appearance.FocusedRow, Tema.SeciliZemin, Tema.YaziAna, satirFontu);
+        Boya(gorunum.Appearance.SelectedRow, Tema.SeciliZemin, Tema.YaziAna, satirFontu);
+        Boya(gorunum.Appearance.HideSelectionRow, Tema.SeciliZemin, Tema.YaziAna, satirFontu);
+        Boya(gorunum.Appearance.HeaderPanel, Tema.IcZemin, Tema.YaziSoluk, baslikFontu);
+        gorunum.Appearance.HeaderPanel.BorderColor = Tema.IcZemin;
         gorunum.Appearance.HeaderPanel.Options.UseBorderColor = true;
         Boya(gorunum.Appearance.HorzLine, Tema.Kenarlik, Tema.Kenarlik);
         Boya(gorunum.Appearance.VertLine, Tema.PanelZemini, Tema.PanelZemini);

@@ -39,7 +39,8 @@ public class KullaniciDetayKarti : YuvarlakPanel
     /// <summary>"+ Yeni kullanıcı" düğmesine basılınca.</summary>
     public event EventHandler? YeniKullaniciIstendi;
 
-    private static readonly Color Kirmizi = Color.FromArgb(122, 38, 52);
+    // Tehlikeli işlem (Reddet, Pasif yap): koyu kırmızı zemin, kırmızı tonlu kenar ve yazı
+    private static readonly Color Kirmizi = Tema.TehlikeZemini;
 
     public KullaniciDetayKarti(ServisKurulumu servisler, Kullanici yapan)
     {
@@ -56,7 +57,7 @@ public class KullaniciDetayKarti : YuvarlakPanel
         _lblBaslik.AutoEllipsis = true;
         Controls.Add(_lblBaslik);
 
-        DugmeHazirla(_btnYeni, "+ Yeni kullanıcı", Tema.AktifMavi, Tema.AktifTurkuaz);
+        DugmeHazirla(_btnYeni, "+ Yeni kullanıcı", Tema.VurguKoyu, Tema.VurguKoyu);
         _btnYeni.Click += (s, e) => YeniKullaniciIstendi?.Invoke(this, EventArgs.Empty);
 
         _kaydirma.BackColor = Tema.PanelZemini;
@@ -161,18 +162,18 @@ public class KullaniciDetayKarti : YuvarlakPanel
             {
                 satirlar.Add((("Reddet", Kirmizi, () => Onayla("Başvuru reddedilsin mi? Kullanıcı giriş yapamayacak.",
                                   () => _servisler.KullaniciServisi.BasvuruyuReddet(_yapan, k.Id))),
-                              ("Onayla", Tema.AktifMavi, () => Yap(() => _servisler.KullaniciServisi.BasvuruyuOnayla(_yapan, k.Id)))));
+                              ("Onayla", Tema.VurguKoyu, () => Yap(() => _servisler.KullaniciServisi.BasvuruyuOnayla(_yapan, k.Id)))));
             }
             if (k.SifreTalebiZamani != null)
             {
-                satirlar.Add((("Talebi reddet", Tema.Kenarlik, () => Yap(() => _servisler.KullaniciServisi.SifreTalebiniReddet(_yapan, k.Id))),
-                              ("Geçici şifre üret", Tema.AktifMavi, () => GeciciSifreUret(
+                satirlar.Add((("Talebi reddet", Tema.IcZemin, () => Yap(() => _servisler.KullaniciServisi.SifreTalebiniReddet(_yapan, k.Id))),
+                              ("Geçici şifre üret", Tema.VurguKoyu, () => GeciciSifreUret(
                                   () => _servisler.KullaniciServisi.SifreTalebiniOnayla(_yapan, k.Id)))));
             }
             if (k.Durum is HesapDurumu.Aktif or HesapDurumu.Pasif)
             {
                 bool aktif = k.Durum == HesapDurumu.Aktif;
-                satirlar.Add(((aktif ? "Pasif yap" : "Aktif yap", aktif ? Kirmizi : Tema.Kenarlik, () =>
+                satirlar.Add(((aktif ? "Pasif yap" : "Aktif yap", aktif ? Kirmizi : Tema.IcZemin, () =>
                               {
                                   if (aktif)
                                   {
@@ -184,7 +185,7 @@ public class KullaniciDetayKarti : YuvarlakPanel
                                       Yap(() => _servisler.KullaniciServisi.AktiflikDegistir(_yapan, k.Id, true));
                                   }
                               }),
-                              ("Şifre sıfırla", Tema.Kenarlik, () =>
+                              ("Şifre sıfırla", Tema.IcZemin, () =>
                               {
                                   if (Sor("Şifre sıfırlansın mı? Kullanıcının mevcut şifresi hemen geçersiz olur."))
                                   {
@@ -210,7 +211,9 @@ public class KullaniciDetayKarti : YuvarlakPanel
             var (metin, renk, islem) = i % 2 == 0 ? satirlar[satirNo].Sol : satirlar[satirNo].Sag;
             _dugmeler[i].Text = metin;
             _dugmeler[i].Renk1 = renk;
-            _dugmeler[i].Renk2 = renk == Tema.AktifMavi ? Tema.AktifTurkuaz : renk;
+            _dugmeler[i].Renk2 = renk;
+            // Tehlikeli işlemin yazısı da kırmızı tondadır
+            _dugmeler[i].ForeColor = renk == Tema.TehlikeZemini ? Tema.Hata : Tema.YaziAna;
             _dugmeler[i].Invalidate();
             _islemler[i] = islem;
         }

@@ -91,7 +91,13 @@ public class KaydirmaAlani : Panel
 
         // Pencere büyüyüp içerik kısalınca boşluk kalmasın
         _kayma = Math.Clamp(_kayma, 0, Math.Max(0, yukseklik - ClientSize.Height));
+        bool kaydi = Icerik.Top != -_kayma;
         Icerik.SetBounds(0, -_kayma, Math.Max(0, genislik), yukseklik);
+        if (kaydi)
+        {
+            // Pencere büyüyünce içerik aşağı kaydıysa eski çizim kalmasın
+            Icerik.Invalidate(true);
+        }
 
         _cubuk.Visible = cubukGerekli;
         _cubuk.SetBounds(ClientSize.Width - CubukGenisligi, 0, CubukGenisligi, ClientSize.Height);
@@ -108,7 +114,20 @@ public class KaydirmaAlani : Panel
         }
         _kayma = kayma;
         Icerik.Top = -_kayma;
+        TamamenYenidenCiz();
         _cubuk.Invalidate();
+    }
+
+    // Panel taşınınca Windows eski pikselleri yeni yere kopyalar ve sadece yeni açılan şeridi çizdirir.
+    // Kodla çizilen içerikte bu kopya eski çizimi yerinde bırakabiliyor (yazılar üst üste biniyordu).
+    // Bu yüzden kaydırmadan sonra görünen içeriğin tamamı (içindeki kutular dahil) hemen yeniden çizilir.
+    // İçerik paneli çift tamponlu olduğu için bu titreme yapmaz.
+    private void TamamenYenidenCiz()
+    {
+        Invalidate();
+        Icerik.Invalidate(true);
+        Update();
+        Icerik.Update();
     }
 
     // Bir tekerlek tıkı 3 satır (60 piksel) kaydırır

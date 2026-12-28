@@ -49,8 +49,8 @@ public class IlkKurulumFormu : Form
         _tekrarCercevesi = new GirisCercevesi(_txtTekrar) { KoseYaricapi = S(10) };
 
         _btnKaydet.Text = "Kaydet ve devam et";
-        _btnKaydet.Renk1 = Tema.AktifMavi;
-        _btnKaydet.Renk2 = Tema.AktifTurkuaz;
+        _btnKaydet.Renk1 = Tema.VurguKoyu;
+        _btnKaydet.Renk2 = Tema.VurguKoyu;
         _btnKaydet.KoseYaricapi = S(10);
         _btnKaydet.Font = new Font("Segoe UI Semibold", 10.5f);
         _btnKaydet.Click += (s, e) => Kaydet();

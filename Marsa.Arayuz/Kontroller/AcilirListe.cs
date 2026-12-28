@@ -49,7 +49,7 @@ public class AcilirListe : ComboBox
         }
 
         bool secili = (e.State & DrawItemState.Selected) != 0;
-        using var firca = new SolidBrush(secili ? Tema.AktifMavi : Tema.Zemin);
+        using var firca = new SolidBrush(secili ? Tema.SeciliZemin : Tema.Zemin);
         e.Graphics.FillRectangle(firca, e.Bounds);
         TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds, ForeColor, YaziBicimi);
     }

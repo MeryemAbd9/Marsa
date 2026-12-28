@@ -344,8 +344,8 @@ public class AyarlarSayfasi : Panel
         {
             var (sekme, alan) = _sekmeler[i];
             bool secili = i == secilen;
-            sekme.Renk1 = secili ? Tema.AktifMavi : Tema.PanelZemini;
-            sekme.Renk2 = secili ? Tema.AktifTurkuaz : Tema.PanelZemini;
+            sekme.Renk1 = secili ? Tema.SeciliZemin : Tema.PanelZemini;
+            sekme.Renk2 = sekme.Renk1;
             sekme.ForeColor = secili ? Tema.YaziAna : Tema.YaziSoluk;
             sekme.Invalidate();
             alan.Visible = secili;

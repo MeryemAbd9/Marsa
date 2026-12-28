@@ -272,11 +272,13 @@ public class YardimSayfasi : Panel
 
         Kutu(g, new Rectangle(x, y, genislik, yukseklik), Tema.Zemin, Tema.Kenarlik);
         var daire = new Rectangle(x + ic, y + ic, ikon, ikon);
-        using (var firca = new SolidBrush(Tema.AktifMavi))
+        using (var firca = new SolidBrush(Tema.SeciliZemin))
+        using (var kalem = new Pen(Color.FromArgb(110, Tema.Vurgu)))
         {
             g.FillEllipse(firca, daire);
+            g.DrawEllipse(kalem, daire);
         }
-        TextRenderer.DrawText(g, AnaForm.SayfaBilgisi(bolum.Sayfa).Ikon, SayfaIkonFontu, daire, Tema.YaziAna,
+        TextRenderer.DrawText(g, AnaForm.SayfaBilgisi(bolum.Sayfa).Ikon, SayfaIkonFontu, daire, Tema.Vurgu,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         int yy = y + ic;
@@ -309,7 +311,7 @@ public class YardimSayfasi : Panel
         _soruAlanlari.Add((new Rectangle(x, y, genislik, yukseklik), sira));
 
         Kutu(g, new Rectangle(x, y, genislik, yukseklik), acik ? Tema.FareUzeri : Tema.Zemin,
-            acik ? Tema.AktifTurkuaz : Tema.Kenarlik);
+            acik ? Color.FromArgb(150, Tema.Vurgu) : Tema.Kenarlik);
         Yazi(g, soru.Soru, AltBaslikFontu, Tema.YaziAna, x + ic, y + ic, yaziGenislik);
         TextRenderer.DrawText(g, acik ? "\uE70E" : "\uE70D", OkFontu,
             new Rectangle(x + genislik - ic - ok, y + ic, ok, soruYuksekligi), Tema.Vurgu,

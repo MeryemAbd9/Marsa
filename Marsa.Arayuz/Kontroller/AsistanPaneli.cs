@@ -196,8 +196,8 @@ public class AsistanPaneli : YuvarlakPanel
 
         _btnGonder.Text = "\uE724";
         _btnGonder.Font = GirisFormu.IkonFontu(13f);
-        _btnGonder.Renk1 = Tema.AktifMavi;
-        _btnGonder.Renk2 = Tema.AktifTurkuaz;
+        _btnGonder.Renk1 = Tema.VurguKoyu;
+        _btnGonder.Renk2 = Tema.VurguKoyu;
         _btnGonder.KoseYaricapi = S(10);
         _btnGonder.Click += (s, e) => SoruyuGonder();
         Controls.Add(_btnGonder);
@@ -352,7 +352,7 @@ public class AsistanPaneli : YuvarlakPanel
 
     private static (Color Dolgu, Color Kenar, Color Yazi) Renkler(BalonTuru tur) => tur switch
     {
-        BalonTuru.Kullanici => (Tema.AktifMavi, Color.Empty, Tema.YaziAna),
+        BalonTuru.Kullanici => (Tema.SeciliZemin, Color.FromArgb(110, Tema.Vurgu), Tema.YaziAna),
         BalonTuru.Hata => (Color.FromArgb(70, Tema.Hata), Tema.Hata, Tema.YaziAna),
         BalonTuru.Bekliyor => (Tema.PanelZemini, Tema.Kenarlik, Tema.YaziSoluk),
         BalonTuru.ProgramListesi => (Tema.PanelZemini, Tema.KartTuruncuVurgu, Tema.YaziMenu),

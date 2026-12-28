@@ -99,8 +99,8 @@ public class TalepDetayKarti : YuvarlakPanel
 
         Controls.Add(_mesaj);
 
-        DugmeHazirla(_btnOde, "Ödeme al", Tema.AktifMavi, Tema.AktifTurkuaz, 10.5f);
-        DugmeHazirla(_btnIptal, "Talebi iptal et", Tema.Kenarlik, Tema.Kenarlik, 9.5f);
+        DugmeHazirla(_btnOde, "Ödeme al", Tema.VurguKoyu, Tema.VurguKoyu, 10.5f);
+        DugmeHazirla(_btnIptal, "Talebi iptal et", Tema.IcZemin, Tema.IcZemin, 9.5f);
         DugmeHazirla(_btnMakbuz, "Makbuzu göster", Tema.KartYesil, Tema.KartYesil, 9.5f);
         _btnOde.Click += (s, e) => Dene(OdemeAl);
         _btnIptal.Click += (s, e) => Dene(IptalEt);

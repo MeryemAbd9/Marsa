@@ -103,7 +103,7 @@ public class GemiListesiKarti : YuvarlakPanel
             Alignment = DataGridViewContentAlignment.MiddleLeft,
             BackColor = Tema.PanelZemini,
             ForeColor = Tema.YaziAna,
-            SelectionBackColor = Tema.AktifMavi,
+            SelectionBackColor = Tema.SeciliZemin,
             SelectionForeColor = Tema.YaziAna,
             Font = new Font("Segoe UI", 9.5f)
         };
@@ -160,8 +160,8 @@ public class GemiListesiKarti : YuvarlakPanel
         for (int i = 0; i < _suzgecDugmeleri.Count; i++)
         {
             bool secili = i == suzgec;
-            _suzgecDugmeleri[i].Renk1 = secili ? Tema.AktifMavi : Tema.Zemin;
-            _suzgecDugmeleri[i].Renk2 = secili ? Tema.AktifTurkuaz : Tema.Zemin;
+            _suzgecDugmeleri[i].Renk1 = secili ? Tema.SeciliZemin : Tema.Zemin;
+            _suzgecDugmeleri[i].Renk2 = _suzgecDugmeleri[i].Renk1;
             _suzgecDugmeleri[i].ForeColor = secili ? Tema.YaziAna : Tema.YaziSoluk;
             _suzgecDugmeleri[i].Invalidate();
         }

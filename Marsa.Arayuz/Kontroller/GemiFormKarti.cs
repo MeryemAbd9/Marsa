@@ -68,9 +68,9 @@ public class GemiFormKarti : YuvarlakPanel
 
         AlanEkle("Yanaşma zamanı", _zaman);
 
-        DugmeEkle(_btnAcente, "+ Yeni", Tema.Kenarlik, Tema.Kenarlik, (s, e) => AcenteModu(!_acenteEkleniyor));
-        DugmeEkle(_btnKaydet, "Kaydet", Tema.AktifMavi, Tema.AktifTurkuaz, BtnKaydet_Click);
-        DugmeEkle(_btnVazgec, "Vazgeç", Tema.Kenarlik, Tema.Kenarlik, (s, e) => Vazgecildi?.Invoke(this, EventArgs.Empty));
+        DugmeEkle(_btnAcente, "+ Yeni", Tema.IcZemin, Tema.IcZemin, (s, e) => AcenteModu(!_acenteEkleniyor));
+        DugmeEkle(_btnKaydet, "Kaydet", Tema.VurguKoyu, Tema.VurguKoyu, BtnKaydet_Click);
+        DugmeEkle(_btnVazgec, "Vazgeç", Tema.IcZemin, Tema.IcZemin, (s, e) => Vazgecildi?.Invoke(this, EventArgs.Empty));
 
         _lblHata = YeniEtiket(9f, FontStyle.Regular, Tema.Hata);
         ResumeLayout();

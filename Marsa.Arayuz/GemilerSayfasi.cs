@@ -121,8 +121,8 @@ public class GemilerSayfasi : Panel
             var btnYeni = new YuvarlakButon
             {
                 Text = "+  Yeni gemi",
-                Renk1 = Tema.AktifMavi,
-                Renk2 = Tema.AktifTurkuaz,
+                Renk1 = Tema.VurguKoyu,
+                Renk2 = Tema.VurguKoyu,
                 KoseYaricapi = S(16),
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 0, 0, S(16))

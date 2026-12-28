@@ -36,8 +36,8 @@ public class TanimFormKarti : YuvarlakPanel
         _lblAciklama = YeniEtiket(9f, FontStyle.Regular, Tema.YaziSoluk);
         _lblAciklama.TextAlign = ContentAlignment.TopLeft;
 
-        DugmeHazirla(_btnIkinci, "+ Yeni", Tema.Kenarlik, Tema.Kenarlik, (s, e) => IkinciDugmeIstendi?.Invoke(this, EventArgs.Empty));
-        DugmeHazirla(_btnKaydet, "Kaydet", Tema.AktifMavi, Tema.AktifTurkuaz, (s, e) => KaydetIstendi?.Invoke(this, EventArgs.Empty));
+        DugmeHazirla(_btnIkinci, "+ Yeni", Tema.IcZemin, Tema.IcZemin, (s, e) => IkinciDugmeIstendi?.Invoke(this, EventArgs.Empty));
+        DugmeHazirla(_btnKaydet, "Kaydet", Tema.VurguKoyu, Tema.VurguKoyu, (s, e) => KaydetIstendi?.Invoke(this, EventArgs.Empty));
         Controls.Add(_mesaj);
 
         _kaydirma.Icerik.Layout += (s, e) => Yerlesim(_kaydirma.Icerik.Width, uygula: true);

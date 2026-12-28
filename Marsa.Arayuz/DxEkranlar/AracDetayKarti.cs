@@ -99,10 +99,10 @@ public class AracDetayKarti : YuvarlakPanel
         _zamanCercevesi = new GirisCercevesi(_zaman) { KoseYaricapi = S(10) };
         Controls.Add(_zamanCercevesi);
 
-        DugmeHazirla(_btnTalep, "Ödeme talebi çıkar", Tema.AktifMavi, Tema.AktifTurkuaz, 10.5f);
-        DugmeHazirla(_btnCikis, "Çıkış yap", Tema.AktifMavi, Tema.AktifTurkuaz, 10.5f);
+        DugmeHazirla(_btnTalep, "Ödeme talebi çıkar", Tema.VurguKoyu, Tema.VurguKoyu, 10.5f);
+        DugmeHazirla(_btnCikis, "Çıkış yap", Tema.VurguKoyu, Tema.VurguKoyu, 10.5f);
         DugmeHazirla(_btnDevret, "Limana devret", Tema.KartMor, Tema.KartMor, 10f);
-        DugmeHazirla(_btnDuzelt, "Bilgileri düzelt", Tema.Kenarlik, Tema.Kenarlik, 9.5f);
+        DugmeHazirla(_btnDuzelt, "Bilgileri düzelt", Tema.IcZemin, Tema.IcZemin, 9.5f);
         _btnTalep.Click += (s, e) => Dene(TalepCikar);
         _btnCikis.Click += (s, e) => Dene(CikisYap);
         _btnDevret.Click += (s, e) => Dene(LimanaDevret);

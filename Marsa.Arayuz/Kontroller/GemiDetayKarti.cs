@@ -59,16 +59,16 @@ public class GemiDetayKarti : YuvarlakPanel
         _zamanCercevesi = new GirisCercevesi(_zaman) { KoseYaricapi = S(10) };
         Controls.Add(_zamanCercevesi);
 
-        _btnIslem.Renk1 = Tema.AktifMavi;
-        _btnIslem.Renk2 = Tema.AktifTurkuaz;
+        _btnIslem.Renk1 = Tema.VurguKoyu;
+        _btnIslem.Renk2 = Tema.VurguKoyu;
         _btnIslem.KoseYaricapi = S(10);
         _btnIslem.Font = new Font("Segoe UI Semibold", 10.5f);
         _btnIslem.Click += BtnIslem_Click;
         Controls.Add(_btnIslem);
 
         _btnDuzelt.Text = "Bilgileri düzelt";
-        _btnDuzelt.Renk1 = Tema.Kenarlik;
-        _btnDuzelt.Renk2 = Tema.Kenarlik;
+        _btnDuzelt.Renk1 = Tema.IcZemin;
+        _btnDuzelt.Renk2 = Tema.IcZemin;
         _btnDuzelt.KoseYaricapi = S(10);
         _btnDuzelt.Font = new Font("Segoe UI Semibold", 9.5f);
         _btnDuzelt.Click += (s, e) => DuzeltmeIstendi?.Invoke(_detay!);

@@ -187,13 +187,13 @@ public class RaporlarSayfasi : Panel
             };
         }
 
-        DugmeHazirla(_btnGoster, "Göster", Tema.AktifMavi, Tema.AktifTurkuaz);
+        DugmeHazirla(_btnGoster, "Göster", Tema.VurguKoyu, Tema.VurguKoyu);
         _btnGoster.Click += (s, e) => Yenile();
 
         DugmeHazirla(_btnPdf, "PDF rapor al", Tema.KartYesil, Tema.KartYesil);
         _btnPdf.Click += (s, e) => Dene(PdfRaporAl);
 
-        DugmeHazirla(_btnYorum, YorumYazisi, Tema.KartMor, Tema.AktifTurkuaz);
+        DugmeHazirla(_btnYorum, YorumYazisi, Tema.KartMor, Tema.KartMor);
         _btnYorum.Visible = _yorumYetkisi;
         _btnYorum.Click += (s, e) => RaporuYorumla();
 
@@ -293,8 +293,8 @@ public class RaporlarSayfasi : Panel
         {
             bool secili = Araliklar[i].Aralik == _aralik;
             YuvarlakButon dugme = _aralikDugmeleri[i];
-            dugme.Renk1 = secili ? Tema.AktifMavi : Tema.PanelZemini;
-            dugme.Renk2 = secili ? Tema.AktifTurkuaz : Tema.PanelZemini;
+            dugme.Renk1 = secili ? Tema.SeciliZemin : Tema.PanelZemini;
+            dugme.Renk2 = dugme.Renk1;
             dugme.ForeColor = secili ? Tema.YaziAna : Tema.YaziSoluk;
             dugme.Invalidate();
         }

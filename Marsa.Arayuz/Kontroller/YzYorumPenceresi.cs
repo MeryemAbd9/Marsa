@@ -75,8 +75,8 @@ public class YzYorumPenceresi : Form
         {
             Text = "Kapat",
             Font = new Font("Segoe UI Semibold", 10f),
-            Renk1 = Tema.AktifMavi,
-            Renk2 = Tema.AktifTurkuaz,
+            Renk1 = Tema.VurguKoyu,
+            Renk2 = Tema.VurguKoyu,
             KoseYaricapi = S(10),
             Bounds = new Rectangle(bosluk + genislik - kapatGenisligi, altY + S(2), kapatGenisligi, S(36))
         };

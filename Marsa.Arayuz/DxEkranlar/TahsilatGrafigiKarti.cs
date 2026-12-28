@@ -86,7 +86,7 @@ public class TahsilatGrafigiKarti : YuvarlakPanel
         // Gösterge (lejant) sağ üstte, yan yana
         _grafik.Legend.Visibility = DefaultBoolean.True;
         _grafik.Legend.BackColor = Tema.PanelZemini;
-        _grafik.Legend.TextColor = Tema.YaziAna;
+        _grafik.Legend.TextColor = Tema.YaziSoluk;
         _grafik.Legend.Border.Visibility = DefaultBoolean.False;
         _grafik.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.Right;
         _grafik.Legend.AlignmentVertical = LegendAlignmentVertical.TopOutside;
@@ -117,7 +117,8 @@ public class TahsilatGrafigiKarti : YuvarlakPanel
         y.Label.TextColor = Tema.YaziSoluk;
         y.Color = Tema.PanelZemini;
         y.GridLines.Visible = true;
-        y.GridLines.Color = Tema.Kenarlik;
+        // Izgara çizgileri ince ve soluk: veriyi değil, sadece hizayı gösterir
+        y.GridLines.Color = Color.FromArgb(150, Tema.Kenarlik);
         y.Tickmarks.Visible = false;
         y.Tickmarks.MinorVisible = false;
         y.WholeRange.AlwaysShowZeroLevel = true;

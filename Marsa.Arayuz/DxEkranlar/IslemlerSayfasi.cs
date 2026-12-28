@@ -184,8 +184,8 @@ public class IslemlerSayfasi : Panel
         if (_kayitYapar)
         {
             _btnYeni.Text = "+  Yeni araç";
-            _btnYeni.Renk1 = Tema.AktifMavi;
-            _btnYeni.Renk2 = Tema.AktifTurkuaz;
+            _btnYeni.Renk1 = Tema.VurguKoyu;
+            _btnYeni.Renk2 = Tema.VurguKoyu;
             _btnYeni.KoseYaricapi = S(10);
             _btnYeni.Font = new Font("Segoe UI Semibold", 10f);
             _btnYeni.Dock = DockStyle.Fill;

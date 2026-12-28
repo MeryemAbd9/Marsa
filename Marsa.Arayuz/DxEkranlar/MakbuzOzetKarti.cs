@@ -31,8 +31,8 @@ public class MakbuzOzetKarti : YuvarlakPanel
         KenarRengi = Tema.Kenarlik;
 
         _btnOnizle.Text = "Önizle / Yazdır";
-        _btnOnizle.Renk1 = Tema.AktifMavi;
-        _btnOnizle.Renk2 = Tema.AktifTurkuaz;
+        _btnOnizle.Renk1 = Tema.VurguKoyu;
+        _btnOnizle.Renk2 = Tema.VurguKoyu;
         _btnOnizle.KoseYaricapi = S(10);
         _btnOnizle.Font = new Font("Segoe UI Semibold", 10.5f);
         _btnOnizle.Click += (s, e) => OnizlemeIstendi?.Invoke(_makbuz!.Id);

@@ -74,11 +74,20 @@ public class MenuOgesi : Control
         {
             using GraphicsPath yol = Sekiller.YuvarlakDikdortgen(new Rectangle(0, 0, Width - 1, Height - 1), KoseYaricapi);
 
-            // Aktif öğe soldan sağa maviden turkuaza geçer; fare üzerindeki öğe tek renktir
-            Color solRenk = _aktif ? Tema.AktifMavi : Tema.FareUzeri;
-            Color sagRenk = _aktif ? Tema.AktifTurkuaz : Tema.FareUzeri;
-            using var firca = new LinearGradientBrush(ClientRectangle, solRenk, sagRenk, 0f);
+            // Aktif öğe: hafif turkuaz tonlu koyu zemin (parlak dolgu yok); fare üzerindeki öğe biraz açık
+            using var firca = new SolidBrush(_aktif ? Tema.SeciliZemin : Tema.FareUzeri);
             e.Graphics.FillPath(firca, yol);
+
+            if (_aktif)
+            {
+                // Solda ince turkuaz çizgi: seçili olduğu renkle değil, bu çizgiyle belli olur
+                int kalinlik = Math.Max(2, Height / 14);
+                int bosluk = Height / 4;
+                using var cizgi = new SolidBrush(Tema.Vurgu);
+                using GraphicsPath cubuk = Sekiller.YuvarlakDikdortgen(
+                    new Rectangle(0, bosluk, kalinlik, Height - 2 * bosluk), Math.Max(1, kalinlik / 2));
+                e.Graphics.FillPath(cizgi, cubuk);
+            }
         }
 
         Color yaziRengi = _aktif ? Tema.YaziAna : ForeColor;
@@ -87,7 +96,8 @@ public class MenuOgesi : Control
         var ikonAlani = new Rectangle(0, 0, Height, Height);
         var yaziAlani = new Rectangle(Height, 0, Width - Height, Height);
 
-        TextRenderer.DrawText(e.Graphics, Ikon, IkonFontu ?? Font, ikonAlani, yaziRengi,
+        // Seçili öğenin ikonu turkuaz (vurgu)
+        TextRenderer.DrawText(e.Graphics, Ikon, IkonFontu ?? Font, ikonAlani, _aktif ? Tema.Vurgu : yaziRengi,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         TextRenderer.DrawText(e.Graphics, Text, Font, yaziAlani, yaziRengi,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter);

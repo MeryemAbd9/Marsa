@@ -56,7 +56,7 @@ public class GeciciSifrePenceresi : Form
         Controls.Add(mesaj);
 
         int y = mesaj.Bottom + S(18);
-        var btnTamam = Dugme("Tamam, ilettim", Tema.AktifMavi, Tema.AktifTurkuaz, new Rectangle(x, y, genislik, S(42)));
+        var btnTamam = Dugme("Tamam, ilettim", Tema.VurguKoyu, Tema.VurguKoyu, new Rectangle(x, y, genislik, S(42)));
         btnTamam.Click += (s, e) => Close();
         Controls.Add(btnTamam);
 

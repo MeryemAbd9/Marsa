@@ -95,10 +95,10 @@ public class AracFormKarti : YuvarlakPanel
             new Secenek((int)BosaltmaYontemi.Mekanizmayla, AracGorunumu.YontemAdi(BosaltmaYontemi.Mekanizmayla))
         ]);
 
-        DugmeEkle(_btnTuccar, "+ Yeni", Tema.Kenarlik, Tema.Kenarlik, (s, e) => TuccarModu(!_tuccarEkleniyor));
+        DugmeEkle(_btnTuccar, "+ Yeni", Tema.IcZemin, Tema.IcZemin, (s, e) => TuccarModu(!_tuccarEkleniyor));
         _kaydirma.Icerik.Controls.Add(_btnTuccar);
-        DugmeEkle(_btnKaydet, "Kaydet", Tema.AktifMavi, Tema.AktifTurkuaz, BtnKaydet_Click);
-        DugmeEkle(_btnVazgec, "Vazgeç", Tema.Kenarlik, Tema.Kenarlik, (s, e) => Vazgecildi?.Invoke(this, EventArgs.Empty));
+        DugmeEkle(_btnKaydet, "Kaydet", Tema.VurguKoyu, Tema.VurguKoyu, BtnKaydet_Click);
+        DugmeEkle(_btnVazgec, "Vazgeç", Tema.IcZemin, Tema.IcZemin, (s, e) => Vazgecildi?.Invoke(this, EventArgs.Empty));
 
         Controls.Add(_hata);
 
