@@ -1,5 +1,6 @@
 using Marsa.Arayuz.Kontroller;
 using Marsa.IsMantigi;
+using Marsa.IsMantigi.Guvenlik;
 using Marsa.IsMantigi.Servisler;
 using Marsa.VeriErisim.Varliklar;
 
@@ -32,6 +33,12 @@ public class RaporlarSayfasi : Panel
     private readonly YuvarlakButon _btnGoster = new();
     private readonly YuvarlakButon _btnPdf = new();
 
+    // "YZ ile yorumla": sadece Müdür
+    private const string YorumYazisi = "YZ ile yorumla";
+    private readonly YuvarlakButon _btnYorum = new();
+    private readonly bool _yorumYetkisi;
+    private bool _yorumBekliyor;
+
     private readonly MesajKutusu _lblHata = new() { Tur = MesajTuru.Hata, BackColor = Tema.Zemin };
     private readonly Panel _hataAlani = new();
 
@@ -51,6 +58,7 @@ public class RaporlarSayfasi : Panel
     {
         _servisler = servisler;
         _kullanici = kullanici;
+        _yorumYetkisi = YetkiKontrolu.RaporuYorumlayabilir(kullanici.Rol);
 
         // Sayfa kaymaz: her şey pencereye sığar, sadece makbuz listesi kendi içinde kayar
         Padding = new Padding(S(16), S(16), 0, 0);
@@ -185,6 +193,10 @@ public class RaporlarSayfasi : Panel
         DugmeHazirla(_btnPdf, "PDF rapor al", Tema.KartYesil, Tema.KartYesil);
         _btnPdf.Click += (s, e) => Dene(PdfRaporAl);
 
+        DugmeHazirla(_btnYorum, YorumYazisi, Tema.KartMor, Tema.AktifTurkuaz);
+        _btnYorum.Visible = _yorumYetkisi;
+        _btnYorum.Click += (s, e) => RaporuYorumla();
+
         _suzgecAlani.Layout += (s, e) => SuzgecleriYerlestir();
     }
 
@@ -214,6 +226,15 @@ public class RaporlarSayfasi : Panel
         int pdfGenisligi = S(150);
         _btnPdf.SetBounds(_suzgecAlani.Width - pdfGenisligi, y, pdfGenisligi, yukseklik);
 
+        // "YZ ile yorumla" PDF düğmesinin solunda; özel aralık kutuları bunun soluna sığmalı
+        int sagDugmelerSolu = _btnPdf.Left;
+        if (_yorumYetkisi)
+        {
+            int yorumGenisligi = S(150);
+            _btnYorum.SetBounds(_btnPdf.Left - S(10) - yorumGenisligi, y, yorumGenisligi, yukseklik);
+            sagDugmelerSolu = _btnYorum.Left;
+        }
+
         bool ozel = _aralik == RaporAraligi.Ozel;
         int kutuGenisligi = S(122);
         int tireGenisligi = S(22);
@@ -222,7 +243,7 @@ public class RaporlarSayfasi : Panel
 
         int grupX = x + S(8);
         int grupY = y;
-        if (ozel && grupX + grupGenisligi > _btnPdf.Left - S(16))
+        if (ozel && grupX + grupGenisligi > sagDugmelerSolu - S(16))
         {
             grupX = 0;
             grupY = y + yukseklik + S(10);
@@ -317,6 +338,56 @@ public class RaporlarSayfasi : Panel
         Dene(() => MakbuzYazdirma.Onizle(_servisler.TahsilatServisi.MakbuzBelgesiGetir(_kullanici, makbuzId)));
     }
 
+    // Ekrandaki rapor için yapay zekâdan kısa değerlendirme ister (sadece Müdür).
+    // Sayıları program hesaplar (AsistanServisi); beklerken ekran donmaz, düğme "Yorumlanıyor…" olur.
+    private async void RaporuYorumla()
+    {
+        if (_yorumBekliyor)
+        {
+            return;
+        }
+        if (_rapor == null)
+        {
+            HataGoster("Önce bir rapor gösterin.");
+            return;
+        }
+
+        TahsilatRaporu rapor = _rapor;
+        _yorumBekliyor = true;
+        _btnYorum.Text = "Yorumlanıyor…";
+        _btnYorum.Invalidate();
+        _hataAlani.Visible = false;
+
+        try
+        {
+            string yorum = await _servisler.AsistanServisi.RaporuYorumlaAsync(_kullanici, rapor.Baslangic, rapor.Bitis);
+            if (IsDisposed)
+            {
+                return;
+            }
+            using var pencere = new YzYorumPenceresi("Tahsilat raporu: " + UcretGorunumu.Aralik(rapor.Baslangic, rapor.Bitis),
+                yorum, _servisler.AsistanServisi.IstemciAdi);
+            pencere.ShowDialog(FindForm());
+        }
+        catch (Exception ex)
+        {
+            // Anahtar yok, internet yok, Ollama kapalı...: program çökmez, mesaj görünür
+            if (!IsDisposed)
+            {
+                HataGoster("Yapay zekâ yorumu alınamadı: " + ex.Message);
+            }
+        }
+        finally
+        {
+            _yorumBekliyor = false;
+            if (!IsDisposed)
+            {
+                _btnYorum.Text = YorumYazisi;
+                _btnYorum.Invalidate();
+            }
+        }
+    }
+
     // Hata olursa uygulama kapanmaz, mesaj süzgeçlerin altında görünür (ekrandaki eski rapor kalır)
     private void Dene(Action islem)
     {
@@ -327,10 +398,15 @@ public class RaporlarSayfasi : Panel
         }
         catch (Exception ex)
         {
-            _lblHata.Text = "İşlem yapılamadı: " + ex.Message;
-            int genislik = Math.Max(S(300), ClientSize.Width - Padding.Horizontal);
-            _hataAlani.Height = _lblHata.GerekenYukseklik(genislik) + _hataAlani.Padding.Vertical;
-            _hataAlani.Visible = true;
+            HataGoster("İşlem yapılamadı: " + ex.Message);
         }
+    }
+
+    private void HataGoster(string mesaj)
+    {
+        _lblHata.Text = mesaj;
+        int genislik = Math.Max(S(300), ClientSize.Width - Padding.Horizontal);
+        _hataAlani.Height = _lblHata.GerekenYukseklik(genislik) + _hataAlani.Padding.Vertical;
+        _hataAlani.Visible = true;
     }
 }

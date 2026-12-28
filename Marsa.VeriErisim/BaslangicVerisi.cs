@@ -39,7 +39,8 @@ public static class BaslangicVerisi
             new Ayar { Id = 6, Anahtar = AyarAnahtarlari.MuafiyetGunu, Deger = 10m, Aciklama = "Araç bu sürede çıkarsa ardiye alınmaz (gün)" },
             new Ayar { Id = 7, Anahtar = AyarAnahtarlari.CezaliMuafiyetGunu, Deger = 5m, Aciklama = "Araç 10 günü geçerse muafiyet bu güne düşer" },
             new Ayar { Id = 8, Anahtar = AyarAnahtarlari.DegerTavanOrani, Deger = 0.5m, Aciklama = "Toplam ücret araç değerinin bu oranını geçemez" },
-            new Ayar { Id = 9, Anahtar = AyarAnahtarlari.AzamiSahaGunu, Deger = 180m, Aciklama = "Bu günden sonra araç limana devredilir" }
+            new Ayar { Id = 9, Anahtar = AyarAnahtarlari.AzamiSahaGunu, Deger = 180m, Aciklama = "Bu günden sonra araç limana devredilir" },
+            new Ayar { Id = 10, Anahtar = AyarAnahtarlari.AsistanUyariGunu, Deger = 15m, Aciklama = "Asistan: azami saha süresine bu kadar gün kalan araç uyarılır" }
         );
     }
 

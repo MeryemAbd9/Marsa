@@ -32,6 +32,10 @@ public class AnaForm : Form
     private LimanDurumKarti _limanDurumKarti = null!;
     private SonIslemlerKarti _sonIslemlerKarti = null!;
 
+    // Yapay zekâ asistanı: sadece Tüccar ve Müdür (diğer rollerde null)
+    private AsistanDugmesi? _asistanDugmesi;
+    private AsistanPaneli? _asistanPaneli;
+
     /// <summary>
     /// "Çıkış yap" ile kapandıysa true, pencere X ile kapatıldıysa false.
     /// </summary>
@@ -57,6 +61,7 @@ public class AnaForm : Form
         RaporlarSayfasiniOlustur();
         UstCubuguOlustur();
         YanMenuyuOlustur();
+        AsistaniOlustur();
 
         // Pencere her öne geldiğinde tarih yenilenir (gece açık kalırsa eski tarih kalmasın)
         Activated += (s, e) => _lblTarih.Text =
@@ -453,6 +458,68 @@ public class AnaForm : Form
 
         // Ana sayfa her rolde ilk sıradadır
         SayfaSec(_menuOgeleri[0], MenuSayfasi.AnaSayfa);
+    }
+
+    // Sağ altta yuvarlak robot düğmesi; basınca sohbet paneli açılır/kapanır.
+    // Sayfaların üstünde durur (dock edilmez), pencere boyu değişince yeniden yerleşir.
+    private void AsistaniOlustur()
+    {
+        if (!YetkiKontrolu.AsistaniKullanabilir(_kullanici.Rol))
+        {
+            return;
+        }
+
+        _asistanPaneli = new AsistanPaneli(_servisler.AsistanServisi, _kullanici) { Visible = false };
+        _asistanPaneli.KapatIstendi += (s, e) => AsistaniAcKapat(false);
+        Controls.Add(_asistanPaneli);
+
+        _asistanDugmesi = new AsistanDugmesi();
+        _asistanDugmesi.Click += (s, e) => AsistaniAcKapat(!_asistanPaneli.Visible);
+        new ToolTip().SetToolTip(_asistanDugmesi, "Marsa Asistan (yapay zekâ)");
+        Controls.Add(_asistanDugmesi);
+
+        AsistaniYerlestir();
+        _asistanDugmesi.BringToFront();
+        Resize += (s, e) => AsistaniYerlestir();
+    }
+
+    private void AsistaniAcKapat(bool ac)
+    {
+        if (_asistanPaneli == null || _asistanDugmesi == null)
+        {
+            return;
+        }
+
+        _asistanDugmesi.Acik = ac;
+        if (ac)
+        {
+            AsistaniYerlestir();
+            _asistanPaneli.Ac();
+            _asistanDugmesi.BringToFront();
+        }
+        else
+        {
+            _asistanPaneli.Visible = false;
+        }
+    }
+
+    // Düğme içerik alanının sağ altında (yan menünün solunda), panel düğmenin üstünde
+    private void AsistaniYerlestir()
+    {
+        if (_asistanPaneli == null || _asistanDugmesi == null || ClientSize.Width == 0)
+        {
+            return;
+        }
+
+        int sag = ClientSize.Width - S(252) - S(12);
+        int alt = ClientSize.Height - S(20);
+        int cap = S(58);
+        _asistanDugmesi.SetBounds(sag - cap, alt - cap, cap, cap);
+
+        int panelGenisligi = Math.Min(S(400), sag - S(32));
+        int panelAlti = _asistanDugmesi.Top - S(12);
+        int panelYuksekligi = Math.Min(S(580), panelAlti - S(108));    // üst çubuğun altında kalır
+        _asistanPaneli.SetBounds(sag - panelGenisligi, panelAlti - panelYuksekligi, panelGenisligi, panelYuksekligi);
     }
 
     /// <summary>Tıklanan öğeyi turkuaz yapar ve o sayfayı gösterir.</summary>

@@ -19,10 +19,15 @@ public class AracTestOrtami
     public readonly SahteRepository<Kullanici> Kullanicilar = new();
     public readonly SahteRepository<Rihtim> Rihtimlar = new();
 
+    public readonly SahteRepository<Ayar> Ayarlar = new();
+
+    public readonly AyarServisi AyarServisi;
+    public readonly UcretServisi UcretServisi;
     public readonly OdemeTalebiServisi TalepServisi;
     public readonly MakbuzServisi MakbuzServisi;
     public readonly AracServisi Servis;
     public readonly TahsilatServisi TahsilatServisi;
+    public readonly GemiServisi GemiServisi;
 
     public readonly Kullanici Mudur = new() { Id = 1, AdSoyad = "Örnek Müdür", Rol = KullaniciRolu.Mudur };
     public readonly Kullanici SahaGozetmeni = new() { Id = 2, AdSoyad = "Örnek Saha Gözetmeni", Rol = KullaniciRolu.SahaGozetmeni };
@@ -63,11 +68,17 @@ public class AracTestOrtami
             Kullanicilar.Ekle(kullanici);
         }
 
-        var ayarlar = new SahteRepository<Ayar>();
-        ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.MuafiyetGunu, Deger = 10 });
-        ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.CezaliMuafiyetGunu, Deger = 5 });
-        ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.DegerTavanOrani, Deger = 0.5m });
-        ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.AzamiSahaGunu, Deger = 180 });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.MuafiyetGunu, Deger = 10 });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.CezaliMuafiyetGunu, Deger = 5 });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.DegerTavanOrani, Deger = 0.5m });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.AzamiSahaGunu, Deger = 180 });
+        // Rıhtım ücreti ve asistan uyarı eşiği (gemi gecikmesi ve asistan testleri için)
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.RihtimTonBasinaUcret, Deger = 0.06m });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.BosaltmaSonrasiMuhletSaat, Deger = 3 });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.MuzaafCarpani, Deger = 2 });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.TripleCarpani, Deger = 3 });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.TripleGunEsigi, Deger = 5 });
+        Ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.AsistanUyariGunu, Deger = 15 });
 
         var tarifeler = new SahteRepository<Tarife>();
         foreach (Tarife tarife in AracUcretiTestleri.OrnekTarifeler())
@@ -75,12 +86,14 @@ public class AracTestOrtami
             tarifeler.Ekle(tarife);
         }
 
-        var ucretServisi = new UcretServisi(Araclar, Gemiler, tarifeler, new AyarServisi(ayarlar));
-        TalepServisi = new OdemeTalebiServisi(Talepler, Araclar, Gemiler, ucretServisi);
-        MakbuzServisi = new MakbuzServisi(Makbuzlar, Talepler, Araclar, ucretServisi);
-        Servis = new AracServisi(Araclar, Gemiler, Tuccarlar, ucretServisi, TalepServisi);
+        AyarServisi = new AyarServisi(Ayarlar);
+        UcretServisi = new UcretServisi(Araclar, Gemiler, tarifeler, AyarServisi);
+        TalepServisi = new OdemeTalebiServisi(Talepler, Araclar, Gemiler, UcretServisi);
+        MakbuzServisi = new MakbuzServisi(Makbuzlar, Talepler, Araclar, UcretServisi);
+        Servis = new AracServisi(Araclar, Gemiler, Tuccarlar, UcretServisi, TalepServisi);
         TahsilatServisi = new TahsilatServisi(Talepler, Makbuzlar, Araclar, Gemiler, Tuccarlar, Acenteler,
             Kullanicilar, Rihtimlar, MakbuzServisi);
+        GemiServisi = new GemiServisi(Gemiler, Rihtimlar, Acenteler, TalepServisi);
     }
 
     /// <summary>

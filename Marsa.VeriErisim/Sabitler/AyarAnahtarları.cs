@@ -14,4 +14,7 @@ public static class AyarAnahtarlari
     public const string CezaliMuafiyetGunu = "CezaliMuafiyetGunu";
     public const string DegerTavanOrani = "DegerTavanOrani";
     public const string AzamiSahaGunu = "AzamiSahaGunu";
+
+    /// <summary>Yapay zekâ asistanı: azami saha süresine bu kadar gün kalan araç "dikkat gerektirenler" listesine girer.</summary>
+    public const string AsistanUyariGunu = "AsistanUyariGunu";
 }

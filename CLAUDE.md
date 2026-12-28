@@ -85,6 +85,14 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
 - Yuvarlak köşeli panel/düğme için harici kütüphane (Guna vb.) KULLANILMAZ; `Panel`/`Button`'dan kalıtım alan kendi sınıflarımız yazılır.
 - Gemi animasyonu zorunlu özellik (Timer ile).
 
+## 7a. Yapay zekâ asistanı (öğrenci kararları)
+- Sağ altta yuvarlak robot düğmesi → sohbet paneli. Sadece **Tüccar ve Müdür** (`YetkiKontrolu.AsistaniKullanabilir`). Panelde kullanılan yapay zekâ küçük yazıyla görünür.
+- Asistan **sadece okur**, işlem yapmaz. Veri mevcut servislerden, rolün yetkisiyle alınır (`AsistanServisi`). Tüccar sadece kendi araçlarını görür.
+- **Sayıları program hesaplar**, yapay zekâ sadece açıklar. Tüccar senaryoları (bugün, yarın, +3, +7 gün) `OdemeTalebiServisi.AracBorcuHesapla` ile hesaplanır.
+- Müdür hazır soruları: "Dikkat gerektirenler" (azami süreye `AsistanUyariGunu` = 15 gün veya daha az kalan araçlar, gecikmedeki gemiler ve günlük artış, dünden kalan talepler) ve "Ödenmemiş talebi olan tüccarlar". Raporlar'da "YZ ile yorumla" sadece Müdür.
+- Servis: `IYapayZekaIstemcisi` → `MARSA_YZ_ANAHTARI` varsa `GeminiIstemcisi` (REST, anahtar başlıkta), yoksa `OllamaIstemcisi` (localhost:11434, qwen2.5:3b). İsteğe bağlı `MARSA_YZ_MODEL`. Yeni NuGet paketi yok. Anahtar kodda/GitHub'da asla olmaz; hiçbir mesajda görünmez.
+- Sohbet geçmişi sadece bellekte, çıkışta silinir. Google'a giden veri (şasi no, tutarlar, tüccar adları) raporda belirtilecek.
+
 ## 8. Durum
 Bitti: varlıklar, enumlar, DbContext, migration'lar, başlangıç verisi, hesaplayıcılar (rıhtım, araç), testler (21 test geçiyor), repository'ler, servisler (Ayar, Ucret, Giris, Kullanici, OdemeTalebi, Makbuz, Arac, Gemi, Tanim), `ServisKurulumu`, Arayuz projesi ve tam ekran giriş arka planı.
 Sıradaki: giriş kartı + gerçek giriş, ana ekran, gemi/araç/talep/makbuz ekranları, tüccar ekranı, müdür ekranları, yapay zeka asistanı, raporlar, README, rapor.
@@ -99,3 +107,4 @@ Sıradaki: giriş kartı + gerçek giriş, ana ekran, gemi/araç/talep/makbuz ek
 ## 10. Sonra yapılacak
 - **Gemi gecikmesi ödeme yapılmadığı için büyümemeli.** Ödeme aynı gün zorunludur; ödenmezse hukuki süreç başlar. Teslimden sonra liman işleyişine göre değiştirilecek. (Şu an rıhtım ücreti, ödeme yapılmadıkça gecikme günleriyle artmaya devam ediyor.)
 - **Pencere sadece belirli boyutlarda küçültülebiliyor.** Gerçek kullanımdan önce düzeltilecek.
+- **Yapay zekâ anahtarı Ayarlar ekranından girilebilsin**, böylece ek program kurmak gerekmesin (şu an sadece `MARSA_YZ_ANAHTARI` ortam değişkeni; yoksa Ollama gerekiyor).

@@ -43,6 +43,14 @@ public static class YetkiKontrolu
     public static bool RaporlariGorebilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Maliye or KullaniciRolu.Mudur;
 
+    /// <summary>Yapay zekâ asistanı (sağ alttaki düğme). Tüccar sadece kendi araçlarını sorar.</summary>
+    public static bool AsistaniKullanabilir(KullaniciRolu rol) =>
+        rol is KullaniciRolu.Tuccar or KullaniciRolu.Mudur;
+
+    /// <summary>Raporlar ekranındaki "YZ ile yorumla" düğmesi.</summary>
+    public static bool RaporuYorumlayabilir(KullaniciRolu rol) =>
+        rol is KullaniciRolu.Mudur;
+
     /// <summary>180 günü geçen aracı limana devretme.</summary>
     public static bool LimanaDevredebilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Mudur;

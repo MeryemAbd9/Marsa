@@ -1,4 +1,5 @@
 ﻿using Marsa.IsMantigi.Servisler;
+using Marsa.IsMantigi.YapayZeka;
 using Marsa.VeriErisim;
 using Marsa.VeriErisim.Depolar;
 using Marsa.VeriErisim.Varliklar;
@@ -24,6 +25,7 @@ public class ServisKurulumu
     public OzetServisi OzetServisi { get; }
     public TahsilatServisi TahsilatServisi { get; }
     public RaporServisi RaporServisi { get; }
+    public AsistanServisi AsistanServisi { get; }
 
     private readonly MarsaDbContext _db;
 
@@ -61,6 +63,10 @@ public class ServisKurulumu
         TahsilatServisi = new TahsilatServisi(talepler, makbuzlar, araclar, gemiler, tuccarlar, acenteler,
             kullanicilar, rihtimlar, MakbuzServisi);
         RaporServisi = new RaporServisi(TahsilatServisi);
+
+        // Yapay zekâ: MARSA_YZ_ANAHTARI varsa Google Gemini, yoksa bu bilgisayardaki Ollama
+        AsistanServisi = new AsistanServisi(YapayZekaSecici.Olustur(), AracServisi, OdemeTalebiServisi, UcretServisi,
+            GemiServisi, TahsilatServisi, RaporServisi, AyarServisi);
     }
 
     /// <summary>

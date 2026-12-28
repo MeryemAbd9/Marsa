@@ -187,6 +187,13 @@ namespace Marsa.VeriErisim.Migrations
                             Aciklama = "Bu günden sonra araç limana devredilir",
                             Anahtar = "AzamiSahaGunu",
                             Deger = 180m
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Aciklama = "Asistan: azami saha süresine bu kadar gün kalan araç uyarılır",
+                            Anahtar = "AsistanUyariGunu",
+                            Deger = 15m
                         });
                 });
 

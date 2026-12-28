@@ -30,6 +30,17 @@ Marsa kaldırılınca veritabanı silinmez.
   tanımlı değilse ilk açılışta şifre sorulur.
 - Testler: `dotnet test Marsa.slnx`
 
+## Yapay zekâ asistanı
+Tüccar ve müdür, sağ alttaki robot düğmesiyle asistana soru sorabilir; müdür ayrıca Raporlar ekranında
+"YZ ile yorumla" düğmesini kullanabilir. Asistan sadece okur. Bütün tutarları program hesaplar,
+yapay zekâ yalnızca açıklar.
+- `MARSA_YZ_ANAHTARI` ortam değişkeni tanımlıysa **Google Gemini** kullanılır (anahtar: https://aistudio.google.com).
+  Bu durumda sorulan bilgiler (şasi numaraları, tutarlar, müdür sorularında tüccar adları) Google'a gönderilir.
+- Tanımlı değilse bu bilgisayardaki **Ollama** kullanılır: https://ollama.com/download adresinden kurup
+  `ollama pull qwen2.5:3b` komutunu çalıştırın. Veriler bilgisayardan çıkmaz.
+- İsteğe bağlı `MARSA_YZ_MODEL` ortam değişkeni model adını değiştirir.
+- İkisi de yoksa asistan anlaşılır bir mesaj gösterir; programın geri kalanı etkilenmez.
+
 ## Setup dosyası üretme
 Bir kere hazırlanır:
 1. **Inno Setup 6**'yı kurun (https://jrsoftware.org/isdl.php).
