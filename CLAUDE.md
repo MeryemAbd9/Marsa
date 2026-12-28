@@ -92,7 +92,7 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
 - Gemi animasyonu zorunlu özellik (Timer ile).
 
 ## 7a. Yapay zekâ asistanı (öğrenci kararları)
-- Sağ altta yuvarlak robot düğmesi → sohbet paneli. Sadece **Tüccar ve Müdür** (`YetkiKontrolu.AsistaniKullanabilir`). Panelde kullanılan yapay zekâ küçük yazıyla görünür.
+- Sağ altta yuvarlak robot düğmesi → sohbet paneli. Düğme sayfaların altındaki kendi boş şeridinde durur (sayfalar o şeridin üstünde biter), hiçbir düğmeyi veya tablo satırını kapatmaz. Sadece **Tüccar ve Müdür** (`YetkiKontrolu.AsistaniKullanabilir`). Panelde kullanılan yapay zekâ küçük yazıyla görünür.
 - Asistan **sadece okur**, işlem yapmaz. Veri mevcut servislerden, rolün yetkisiyle alınır (`AsistanServisi`). Tüccar sadece kendi araçlarını görür.
 - **Sayıları program hesaplar**, yapay zekâ sadece açıklar. Tüccar senaryoları (bugün, yarın, +3, +7 gün) `OdemeTalebiServisi.AracBorcuHesapla` ile hesaplanır.
 - Müdür hazır soruları: "Dikkat gerektirenler" (azami süreye `AsistanUyariGunu` = 15 gün veya daha az kalan araçlar, gecikmedeki gemiler ve günlük artış, dünden kalan talepler) ve "Ödenmemiş talebi olan tüccarlar". Raporlar'da "YZ ile yorumla" sadece Müdür.

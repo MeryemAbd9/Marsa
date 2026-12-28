@@ -62,6 +62,7 @@ public class AnaForm : Form
         UcretlerSayfasiniOlustur();
         RaporlarSayfasiniOlustur();
         AyarlarSayfasiniOlustur();
+        AsistanSeridiniOlustur();
         UstCubuguOlustur();
         YanMenuyuOlustur();
         AsistaniOlustur();
@@ -499,6 +500,20 @@ public class AnaForm : Form
         SayfaSec(_menuOgeleri[0], MenuSayfasi.AnaSayfa);
     }
 
+    // Asistan düğmesinin oturduğu boş şerit: sayfaların altında (yan menünün solunda) durur.
+    // Sayfalar bu şeridin üstünde biter; böylece düğme hiçbir sayfadaki düğmeyi veya tablo satırını kapatmaz.
+    // Asistanı kullanamayan rollerde şerit eklenmez, sayfalar eski boyunda kalır.
+    private void AsistanSeridiniOlustur()
+    {
+        if (YetkiKontrolu.AsistaniKullanabilir(_kullanici.Rol))
+        {
+            Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = AsistanSeridiYuksekligi, BackColor = Tema.Zemin });
+        }
+    }
+
+    // Düğme çapı (58) + alt boşluk (14) - sayfaların kendi alt boşluğu (20) + düğme ile kart arası (14)
+    private int AsistanSeridiYuksekligi => S(66);
+
     // Sağ altta yuvarlak robot düğmesi; basınca sohbet paneli açılır/kapanır.
     // Sayfaların üstünde durur (dock edilmez), pencere boyu değişince yeniden yerleşir.
     private void AsistaniOlustur()
@@ -542,7 +557,7 @@ public class AnaForm : Form
         }
     }
 
-    // Düğme içerik alanının sağ altında (yan menünün solunda), panel düğmenin üstünde
+    // Düğme alttaki asistan şeridinin sağında (yan menünün solunda), panel düğmenin üstünde
     private void AsistaniYerlestir()
     {
         if (_asistanPaneli == null || _asistanDugmesi == null || ClientSize.Width == 0)
@@ -551,7 +566,7 @@ public class AnaForm : Form
         }
 
         int sag = ClientSize.Width - S(252) - S(12);
-        int alt = ClientSize.Height - S(20);
+        int alt = ClientSize.Height - S(14);
         int cap = S(58);
         _asistanDugmesi.SetBounds(sag - cap, alt - cap, cap, cap);
 
