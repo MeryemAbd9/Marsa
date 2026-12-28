@@ -14,14 +14,16 @@ public class MakbuzServisi
     private readonly IOdemeTalebiRepository _talepler;
     private readonly IAracRepository _araclar;
     private readonly UcretServisi _ucretServisi;
+    private readonly ISaat _saat;
 
     public MakbuzServisi(IRepository<Makbuz> makbuzlar, IOdemeTalebiRepository talepler, IAracRepository araclar,
-        UcretServisi ucretServisi)
+        UcretServisi ucretServisi, ISaat? saat = null)
     {
         _makbuzlar = makbuzlar;
         _talepler = talepler;
         _araclar = araclar;
         _ucretServisi = ucretServisi;
+        _saat = saat ?? SistemSaati.Ornek;
     }
 
     /// <summary>
@@ -34,7 +36,7 @@ public class MakbuzServisi
         OdemeTalebi talep = _talepler.DetayliGetir(talepId)
             ?? throw new InvalidOperationException("Ödeme talebi bulunamadı.");
 
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         string? engel = OdemeEngeli(talep, simdi);
         if (engel != null)
         {

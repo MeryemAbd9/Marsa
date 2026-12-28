@@ -22,15 +22,17 @@ public class AracServisi
     private readonly IRepository<Tuccar> _tuccarlar;
     private readonly UcretServisi _ucretServisi;
     private readonly OdemeTalebiServisi _odemeTalebiServisi;
+    private readonly ISaat _saat;
 
     public AracServisi(IAracRepository araclar, IRepository<Gemi> gemiler, IRepository<Tuccar> tuccarlar,
-        UcretServisi ucretServisi, OdemeTalebiServisi odemeTalebiServisi)
+        UcretServisi ucretServisi, OdemeTalebiServisi odemeTalebiServisi, ISaat? saat = null)
     {
         _araclar = araclar;
         _gemiler = gemiler;
         _tuccarlar = tuccarlar;
         _ucretServisi = ucretServisi;
         _odemeTalebiServisi = odemeTalebiServisi;
+        _saat = saat ?? SistemSaati.Ornek;
     }
 
     /// <summary>Gemiden inen aracı sahaya kaydeder.</summary>
@@ -43,7 +45,7 @@ public class AracServisi
         BilgileriYaz(arac, bilgi);
         _araclar.Ekle(arac);
 
-        return SatirYap(arac, DateTime.Now);
+        return SatirYap(arac, _saat.Simdi);
     }
 
     /// <summary>Yanlış girilen bilgileri düzeltir. Ödeme talebi çıktıktan sonra düzeltilemez.</summary>
@@ -73,7 +75,7 @@ public class AracServisi
     {
         YetkiKontrolu.Dogrula(YetkiKontrolu.AraclariGorebilir(yapan.Rol));
         int? tuccarId = TuccarFiltresi(yapan);
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
 
         // Gemi ve tüccar adları her araç için ayrı ayrı sorulmasın diye bir kere okunur
         Dictionary<int, string> gemiAdlari = _gemiler.TumunuGetir().ToDictionary(g => g.Id, g => g.Ad);
@@ -113,7 +115,7 @@ public class AracServisi
             bulunanlar.AddRange(_araclar.SasiNoSonuIleBul(metin));
         }
 
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         return bulunanlar
             .DistinctBy(a => a.Id)
             .Where(a => tuccarId == null || a.TuccarId == tuccarId)
@@ -138,7 +140,7 @@ public class AracServisi
             throw new UnauthorizedAccessException("Bu aracı görme yetkiniz yok.");
         }
 
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         AracSatiri satir = SatirYap(arac, simdi);
         Gemi? gemi = _gemiler.IdIleGetir(arac.GemiId);
         bool sahada = SahadaMi(arac);
@@ -210,7 +212,7 @@ public class AracServisi
             throw new InvalidOperationException(durumEngeli);
         }
 
-        if (zaman > DateTime.Now)
+        if (zaman > _saat.Simdi)
         {
             throw new ArgumentException("Gelecek bir tarih girilemez.");
         }
@@ -238,7 +240,7 @@ public class AracServisi
     public List<AracSatiri> SuresiDolanlariGetir(Kullanici yapan)
     {
         YetkiKontrolu.Dogrula(YetkiKontrolu.LimanaDevredebilir(yapan.Rol));
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
 
         return _araclar.SahadakiAraclar()
             .Where(a => SahadaMi(a) && _ucretServisi.AzamiSureGectiMi(a, simdi))
@@ -253,7 +255,7 @@ public class AracServisi
         YetkiKontrolu.Dogrula(YetkiKontrolu.LimanaDevredebilir(yapan.Rol));
         Arac arac = Bul(sasiNo);
 
-        string? engel = DevirEngeli(arac, DateTime.Now);
+        string? engel = DevirEngeli(arac, _saat.Simdi);
         if (engel != null)
         {
             throw new InvalidOperationException(engel);
@@ -415,7 +417,7 @@ public class AracServisi
         {
             throw new ArgumentException("Saha giriş zamanı girilmelidir.");
         }
-        if (bilgi.SahaGirisZamani > DateTime.Now)
+        if (bilgi.SahaGirisZamani > _saat.Simdi)
         {
             throw new ArgumentException("Gelecek bir tarih girilemez.");
         }

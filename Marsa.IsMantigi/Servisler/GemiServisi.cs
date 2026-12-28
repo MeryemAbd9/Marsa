@@ -13,14 +13,16 @@ public class GemiServisi
     private readonly IRepository<Rihtim> _rihtimlar;
     private readonly IRepository<Acente> _acenteler;
     private readonly OdemeTalebiServisi _odemeTalebiServisi;
+    private readonly ISaat _saat;
 
     public GemiServisi(IRepository<Gemi> gemiler, IRepository<Rihtim> rihtimlar, IRepository<Acente> acenteler,
-        OdemeTalebiServisi odemeTalebiServisi)
+        OdemeTalebiServisi odemeTalebiServisi, ISaat? saat = null)
     {
         _gemiler = gemiler;
         _rihtimlar = rihtimlar;
         _acenteler = acenteler;
         _odemeTalebiServisi = odemeTalebiServisi;
+        _saat = saat ?? SistemSaati.Ornek;
     }
 
     public Gemi Kaydet(Kullanici yapan, GemiBilgisi bilgi)
@@ -214,7 +216,7 @@ public class GemiServisi
         {
             return null;
         }
-        return _odemeTalebiServisi.GemiBorcuHesapla(gemi.Id, gemi.AyrilisZamani ?? DateTime.Now);
+        return _odemeTalebiServisi.GemiBorcuHesapla(gemi.Id, gemi.AyrilisZamani ?? _saat.Simdi);
     }
 
     private static GemiSatiri SatirYap(Gemi gemi, int rihtimNo, string acenteAdi, GemiBorcu? borc) =>
@@ -240,9 +242,9 @@ public class GemiServisi
     private static bool AyniMi(string birinci, string ikinci) =>
         string.Equals(birinci.Trim(), ikinci.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static void GelecekOlamaz(DateTime zaman)
+    private void GelecekOlamaz(DateTime zaman)
     {
-        if (zaman > DateTime.Now)
+        if (zaman > _saat.Simdi)
         {
             throw new ArgumentException("Gelecek bir tarih girilemez.");
         }

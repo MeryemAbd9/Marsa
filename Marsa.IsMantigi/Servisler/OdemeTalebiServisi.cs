@@ -15,13 +15,16 @@ public class OdemeTalebiServisi
     private readonly IAracRepository _araclar;
     private readonly IRepository<Gemi> _gemiler;
     private readonly UcretServisi _ucretServisi;
+    private readonly ISaat _saat;
 
-    public OdemeTalebiServisi(IOdemeTalebiRepository talepler, IAracRepository araclar, IRepository<Gemi> gemiler, UcretServisi ucretServisi)
+    public OdemeTalebiServisi(IOdemeTalebiRepository talepler, IAracRepository araclar, IRepository<Gemi> gemiler, UcretServisi ucretServisi,
+        ISaat? saat = null)
     {
         _talepler = talepler;
         _araclar = araclar;
         _gemiler = gemiler;
         _ucretServisi = ucretServisi;
+        _saat = saat ?? SistemSaati.Ornek;
     }
 
     /// <summary>
@@ -34,7 +37,7 @@ public class OdemeTalebiServisi
         Arac arac = _araclar.SasiNoIleBul(sasiNo)
             ?? throw new InvalidOperationException($"'{sasiNo}' şasi numaralı araç bulunamadı.");
 
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
 
         string? engel = AracTalepEngeli(arac, simdi);
         if (engel != null)
@@ -189,7 +192,7 @@ public class OdemeTalebiServisi
         Gemi gemi = _gemiler.IdIleGetir(gemiId)
             ?? throw new InvalidOperationException("Gemi bulunamadı.");
 
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         GemiBorcu borc = GemiBorcuHesapla(gemiId, gemi.AyrilisZamani ?? simdi);
 
         if (borc.BekleyenTalep != null)

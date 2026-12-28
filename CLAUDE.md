@@ -56,6 +56,8 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
 - Setup: `kurulum/` (Inno Setup, self-contained x64, içinde `SqlLocalDB.msi`). `kurulum/yayinla.ps1` üretir. `SqlLocalDB.msi` ve `kurulum/cikti/` depoya konmaz. DevExpress deneme lisansı dağıtımı yasaklar; hocanın cevabı gelmeden setup dağıtılmaz.
 - Fiyatlar ve kural sayıları KODDA DEĞİL, veritabanında: `Tarife` (fiyatlar) ve `Ayar` (kural sayıları). Ayar anahtarları `Sabitler/AyarAnahtarlari` sabitlerinden kullanılır.
 - **Tüm fiyatlar örnektir (gerçek değil).** Gerçek liman verisi depoya konmaz.
+- **Saat (öğrenci kararı):** servisler `DateTime.Now` yerine `ISaat` kullanır (`Saat.cs`). `ServisKurulumu` tek bir `ProgramSaati` oluşturur; program çalışırken her zaman gerçek saattir. Saati SADECE Debug'daki örnek veri yükleyici geçici olarak ayarlayabilir (`internal`, `#if DEBUG`) ve iş bitince hata olsa bile (`finally`) gerçek saate döndürür.
+- **Sunum örnek verisi (öğrenci kararı):** Ayarlar ekranında "Örnek verileri yükle" düğmesi (Müdür) ve `OrnekVeriServisi` SADECE Debug derlemesindedir (`#if DEBUG`); Release/setup'ta yoktur. Tarife, ayar, rıhtım ve müdür dışında kayıt varsa çalışmaz. Kayıtlar normal servislerle ve doğru rolün kullanıcısıyla eklenir (SQL yok). Bütün adlar hayalidir. Açılan hesapların geçici şifreleri bir kez gösterilir. Sunum için ayrı veritabanı kullanılır (`MarsaSunumDb`, öğrenci `MARSA_BAGLANTI`'yı kendisi değiştirir); asıl veritabanına yüklenmez.
 
 ## 6. İş kuralları (ücret hesabı)
 **Gün sayımı:** gün parçası tam gün sayılır (`GunHesabi.TamGunSayisi`, Math.Ceiling).

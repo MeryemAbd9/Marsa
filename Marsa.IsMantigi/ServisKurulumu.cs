@@ -30,6 +30,11 @@ public class ServisKurulumu
     public RaporServisi RaporServisi { get; }
     public AsistanServisi AsistanServisi { get; }
 
+#if DEBUG
+    /// <summary>Sunum için örnek veri yükleyici. SADECE Debug derlemesinde vardır; setup'a (Release) girmez.</summary>
+    public OrnekVeriServisi OrnekVeriServisi { get; }
+#endif
+
     private readonly MarsaDbContext _db;
 
     public ServisKurulumu()
@@ -50,14 +55,18 @@ public class ServisKurulumu
         var rihtimlar = new Repository<Rihtim>(db);
         var acenteler = new Repository<Acente>(db);
 
+        // Bütün servisler aynı saati kullanır. Program çalışırken bu her zaman gerçek saattir
+        // (sadece Debug'daki örnek veri yükleyici geçici olarak ayarlayabilir).
+        var saat = new ProgramSaati();
+
         AyarServisi = new AyarServisi(new Repository<Ayar>(db));
-        UcretServisi = new UcretServisi(araclar, gemiler, new Repository<Tarife>(db), AyarServisi);
-        OdemeTalebiServisi = new OdemeTalebiServisi(talepler, araclar, gemiler, UcretServisi);
+        UcretServisi = new UcretServisi(araclar, gemiler, new Repository<Tarife>(db), AyarServisi, saat);
+        OdemeTalebiServisi = new OdemeTalebiServisi(talepler, araclar, gemiler, UcretServisi, saat);
         var tuccarlar = new Repository<Tuccar>(db);
 
-        MakbuzServisi = new MakbuzServisi(makbuzlar, talepler, araclar, UcretServisi);
-        AracServisi = new AracServisi(araclar, gemiler, tuccarlar, UcretServisi, OdemeTalebiServisi);
-        GemiServisi = new GemiServisi(gemiler, rihtimlar, acenteler, OdemeTalebiServisi);
+        MakbuzServisi = new MakbuzServisi(makbuzlar, talepler, araclar, UcretServisi, saat);
+        AracServisi = new AracServisi(araclar, gemiler, tuccarlar, UcretServisi, OdemeTalebiServisi, saat);
+        GemiServisi = new GemiServisi(gemiler, rihtimlar, acenteler, OdemeTalebiServisi, saat);
         TanimServisi = new TanimServisi(tuccarlar, acenteler);
         KullaniciServisi = new KullaniciServisi(kullanicilar, tuccarlar);
         GirisServisi = new GirisServisi(kullanicilar);
@@ -67,8 +76,13 @@ public class ServisKurulumu
         OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar,
             rihtimlar, new Repository<OdemeTalebiKalemi>(db));
         TahsilatServisi = new TahsilatServisi(talepler, makbuzlar, araclar, gemiler, tuccarlar, acenteler,
-            kullanicilar, rihtimlar, MakbuzServisi);
+            kullanicilar, rihtimlar, MakbuzServisi, saat);
         RaporServisi = new RaporServisi(TahsilatServisi);
+
+#if DEBUG
+        OrnekVeriServisi = new OrnekVeriServisi(saat, KullaniciServisi, KayitServisi, TanimServisi, GemiServisi,
+            AracServisi, OdemeTalebiServisi, MakbuzServisi, TahsilatServisi);
+#endif
 
         // Yapay zekâ: MARSA_YZ_ANAHTARI varsa Google Gemini, yoksa bu bilgisayardaki Ollama
         AsistanServisi = new AsistanServisi(YapayZekaSecici.Olustur(), AracServisi, OdemeTalebiServisi, UcretServisi,

@@ -134,6 +134,9 @@ public class AyarlarSayfasi : Panel
         SekmeEkle("Tüccarlar", tuccarlarAlani);
         SekmeEkle("Acenteler", acentelerAlani);
         SekmeEkle("Tarifeler", tarifelerAlani);
+#if DEBUG
+        OrnekVeriDugmesiniEkle();
+#endif
 
         _kullaniciListesi.SecimDegisti += (s, e) => KullaniciDetayiniGoster();
         _kullaniciDetayi.IslemYapildi += id => KullanicilariYenile(id);
@@ -337,6 +340,59 @@ public class AyarlarSayfasi : Panel
         _sekmeAlani.Controls.Add(sekme);
         _sekmeler.Add((sekme, alan));
     }
+
+#if DEBUG
+    // SADECE Debug: sunum için boş veritabanına örnek veri yükleyen düğme (Release/setup sürümünde bu kod hiç yoktur)
+    private void OrnekVeriDugmesiniEkle()
+    {
+        var dugme = new YuvarlakButon
+        {
+            Text = "Örnek verileri yükle",
+            Font = new Font("Segoe UI Semibold", 10f),
+            KoseYaricapi = S(16),
+            Renk1 = Tema.IcZemin,
+            Renk2 = Tema.IcZemin,
+            ForeColor = Tema.YaziSoluk
+        };
+        dugme.SetBounds(_sekmeler.Count * S(150) + S(24), 0, S(190), S(34));
+        dugme.Click += (s, e) => OrnekVerileriYukle(dugme);
+        _sekmeAlani.Controls.Add(dugme);
+    }
+
+    private void OrnekVerileriYukle(Control dugme)
+    {
+        Dene(() =>
+        {
+            string? engel = _servisler.OrnekVeriServisi.YuklemeEngeli(_kullanici);
+            if (engel != null)
+            {
+                throw new InvalidOperationException(engel);
+            }
+
+            if (MessageBox.Show(FindForm(), "Sunum için örnek veriler eklenecek. Bu işlem geri alınmaz. Devam edilsin mi?",
+                    "Marsa", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            OrnekVeriSonucu sonuc;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                sonuc = _servisler.OrnekVeriServisi.Yukle(_kullanici);
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+
+            dugme.Visible = false;
+            Yenile();
+            using var pencere = new OrnekVeriSonucPenceresi(sonuc);
+            pencere.ShowDialog(FindForm());
+        });
+    }
+#endif
 
     private void SekmeSec(int secilen)
     {

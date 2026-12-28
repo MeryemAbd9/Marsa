@@ -14,13 +14,16 @@ public class UcretServisi
     private readonly IRepository<Gemi> _gemiler;
     private readonly IRepository<Tarife> _tarifeler;
     private readonly AyarServisi _ayarServisi;
+    private readonly ISaat _saat;
 
-    public UcretServisi(IAracRepository araclar, IRepository<Gemi> gemiler, IRepository<Tarife> tarifeler, AyarServisi ayarServisi)
+    public UcretServisi(IAracRepository araclar, IRepository<Gemi> gemiler, IRepository<Tarife> tarifeler, AyarServisi ayarServisi,
+        ISaat? saat = null)
     {
         _araclar = araclar;
         _gemiler = gemiler;
         _tarifeler = tarifeler;
         _ayarServisi = ayarServisi;
+        _saat = saat ?? SistemSaati.Ornek;
     }
 
     public AracUcretiSonucu AracUcretiHesapla(string sasiNo, DateTime? cikisZamani = null)
@@ -32,7 +35,7 @@ public class UcretServisi
             throw new InvalidOperationException($"'{sasiNo}' şasi numaralı araç bulunamadı.");
         }
 
-        DateTime cikis = cikisZamani ?? arac.SahaCikisZamani ?? DateTime.Now;
+        DateTime cikis = cikisZamani ?? arac.SahaCikisZamani ?? _saat.Simdi;
 
         var gecerliTarifeler = _tarifeler.TumunuGetir()
             .Where(t => t.GecerlilikBaslangici <= cikis)
@@ -67,7 +70,7 @@ public class UcretServisi
             throw new InvalidOperationException("Geminin boşaltması henüz bitmedi.");
         }
 
-        DateTime ayrilis = ayrilisZamani ?? gemi.AyrilisZamani ?? DateTime.Now;
+        DateTime ayrilis = ayrilisZamani ?? gemi.AyrilisZamani ?? _saat.Simdi;
 
         var hesaplayici = new RihtimUcretiHesaplayici(_ayarServisi.RihtimAyarlari());
 

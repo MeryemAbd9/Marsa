@@ -23,11 +23,14 @@ public class TahsilatServisi
     private readonly IRepository<Kullanici> _kullanicilar;
     private readonly IRepository<Rihtim> _rihtimlar;
     private readonly MakbuzServisi _makbuzServisi;
+    private readonly ISaat _saat;
 
     public TahsilatServisi(IOdemeTalebiRepository talepler, IRepository<Makbuz> makbuzlar, IAracRepository araclar,
         IRepository<Gemi> gemiler, IRepository<Tuccar> tuccarlar, IRepository<Acente> acenteler,
-        IRepository<Kullanici> kullanicilar, IRepository<Rihtim> rihtimlar, MakbuzServisi makbuzServisi)
+        IRepository<Kullanici> kullanicilar, IRepository<Rihtim> rihtimlar, MakbuzServisi makbuzServisi,
+        ISaat? saat = null)
     {
+        _saat = saat ?? SistemSaati.Ornek;
         _talepler = talepler;
         _makbuzlar = makbuzlar;
         _araclar = araclar;
@@ -44,7 +47,7 @@ public class TahsilatServisi
     {
         YetkiKontrolu.Dogrula(YetkiKontrolu.UcretleriGorebilir(kullanici.Rol));
         int? tuccarId = TuccarFiltresi(kullanici);
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
 
         return _talepler.KalemleriyleGetir()
             .Where(t => tuccarId == null || t.TuccarId == tuccarId)
@@ -67,7 +70,7 @@ public class TahsilatServisi
             throw new UnauthorizedAccessException("Bu talebi görme yetkiniz yok.");
         }
 
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         bool bekliyor = talep.Durum == OdemeTalebiDurumu.Bekliyor;
 
         // "Ödeme al" kuralı OdemeAl ile aynı yerden gelir
