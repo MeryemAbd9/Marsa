@@ -48,6 +48,11 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
 - decimal hassasiyeti (18,4).
 - Şifreler PBKDF2-SHA256 + tuz (salt), 100.000 tekrar ile hash'lenir (`SifreHasher`). Şifre asla düz saklanmaz.
 - İlk müdür hesabı: kullanıcı adı **`mudur`**. İlk şifre kodda yazılmaz. Hiç kullanıcı yoksa ilk açılışta `IlkKurulumFormu` şifreyi iki kez sorar; geliştirmede `MARSA_ILK_SIFRE` ortam değişkeni de kullanılabilir.
+- **Hesaplar (öğrenci kararları):** `Kullanici.Durum` (`HesapDurumu`: Aktif, Pasif, OnayBekliyor, Reddedildi); sadece Aktif giriş yapar, hesap silinmez.
+  - Giriş ekranında "Kayıt ol" SADECE tüccar içindir (`KayitServisi`); hesap OnayBekliyor açılır, müdür Ayarlar > Kullanıcılar'da onaylar/reddeder. Çalışanları sadece müdür ekler.
+  - `Tuccar.VergiKimlikNo` ("Vergi / Kimlik No"): sadece rakam, 5-20 hane, doluysa benzersiz; araç formunda isteğe bağlı, kayıtta zorunlu. Aynı numarayla kayıt mevcut tüccara bağlanır. Bir tüccarın birden fazla hesabı olabilir.
+  - Müdür kullanıcının gerçek şifresini hiç bilmez: yeni kullanıcı, "Şifre sıfırla" ve "Şifremi unuttum" talebinde program geçici şifre üretir (`GeciciSifre`), bir kez gösterir; `SifreDegistirmeli` olan kullanıcı programa girmeden yeni şifresini iki kez yazar.
+  - "Şifremi unuttum": kullanıcı adı + Vergi / Kimlik No; bilgi doğru da yanlış da olsa aynı mesaj. Kullanıcı başına tek açık talep (`SifreTalebiZamani`). Zil: onay bekleyen başvuru + şifre talebi sayısı (müdür).
 - Setup: `kurulum/` (Inno Setup, self-contained x64, içinde `SqlLocalDB.msi`). `kurulum/yayinla.ps1` üretir. `SqlLocalDB.msi` ve `kurulum/cikti/` depoya konmaz. DevExpress deneme lisansı dağıtımı yasaklar; hocanın cevabı gelmeden setup dağıtılmaz.
 - Fiyatlar ve kural sayıları KODDA DEĞİL, veritabanında: `Tarife` (fiyatlar) ve `Ayar` (kural sayıları). Ayar anahtarları `Sabitler/AyarAnahtarlari` sabitlerinden kullanılır.
 - **Tüm fiyatlar örnektir (gerçek değil).** Gerçek liman verisi depoya konmaz.
@@ -95,7 +100,8 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
 
 ## 8. Durum
 Bitti: varlıklar, enumlar, DbContext, migration'lar, başlangıç verisi, hesaplayıcılar (rıhtım, araç), testler (21 test geçiyor), repository'ler, servisler (Ayar, Ucret, Giris, Kullanici, OdemeTalebi, Makbuz, Arac, Gemi, Tanim), `ServisKurulumu`, Arayuz projesi ve tam ekran giriş arka planı.
-Sıradaki: giriş kartı + gerçek giriş, ana ekran, gemi/araç/talep/makbuz ekranları, tüccar ekranı, müdür ekranları, yapay zeka asistanı, raporlar, README, rapor.
+Sonra eklenenler: giriş, ana ekran, gemi/araç/talep/makbuz ekranları, raporlar, yapay zekâ asistanı, setup, Ayarlar ekranı (kullanıcılar, tüccarlar, acenteler, tarifeler), tüccar kaydı ve şifre talepleri.
+Sıradaki: README ve rapor.
 
 ## 9. Öğrenciyle çalışma şekli
 - Açıklamaları **Arapça veya Türkçe** yap. **İngilizce yazma.**

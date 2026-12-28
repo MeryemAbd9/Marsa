@@ -33,9 +33,24 @@ public class GirisServisi
             throw new UnauthorizedAccessException("Kullanıcı adı veya şifre hatalı.");
         }
 
-        if (!kullanici.AktifMi)
+        // Durum mesajı sadece şifre doğruysa söylenir (yanlış şifreyle hesabın durumu öğrenilemesin)
+        switch (kullanici.Durum)
         {
-            throw new UnauthorizedAccessException("Bu hesap pasif durumdadır.");
+            case HesapDurumu.Aktif:
+                break;
+            case HesapDurumu.OnayBekliyor:
+                throw new UnauthorizedAccessException("Hesabınız müdür onayı bekliyor. Onaylandıktan sonra giriş yapabilirsiniz.");
+            case HesapDurumu.Reddedildi:
+                throw new UnauthorizedAccessException("Kayıt başvurunuz onaylanmadı. Liman yönetimiyle iletişime geçin.");
+            default:
+                throw new UnauthorizedAccessException("Bu hesap pasif durumdadır.");
+        }
+
+        // Kullanıcı şifresini hatırlayıp girdiyse açık "Şifremi unuttum" talebi kapanır
+        if (kullanici.SifreTalebiZamani != null)
+        {
+            kullanici.SifreTalebiZamani = null;
+            _kullanicilar.Guncelle(kullanici);
         }
 
         return kullanici;

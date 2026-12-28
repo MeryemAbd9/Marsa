@@ -32,7 +32,12 @@ public partial class GirisFormu : Form
         string yol = Path.Combine(AppContext.BaseDirectory, "Gorseller", "giris_arkaplan.png");
         _arkaplan = Image.FromFile(yol);
 
+        _lblHata = MesajEtiketi();
         KartiOlustur();
+        KayitKartiniOlustur();
+        SifreKartiniOlustur();
+        KartGoster(_kart);
+        KartiKonumlandir();
     }
 
     // Ekran ölçeğine (DPI) göre piksel değeri
@@ -69,11 +74,12 @@ public partial class GirisFormu : Form
 
         // Kullanıcı adı
         _kart.Controls.Add(YeniEtiket("Kullanıcı adı", 10.5f, FontStyle.Bold, Lacivert, new Point(S(30), S(220))));
-        _txtKullaniciAdi = GirisAlaniEkle(S(248), "\uE77B", "Kullanıcı adınız (örn. ahmet.y)", sifreMi: false);
+        _txtKullaniciAdi = GirisAlaniEkle(_kart, S(30), S(248), S(400), "\uE77B", "Kullanıcı adınız (örn. ahmet.y)",
+            sifreMi: false, GirisYap, _lblHata);
 
         // Şifre
         _kart.Controls.Add(YeniEtiket("Şifre", 10.5f, FontStyle.Bold, Lacivert, new Point(S(30), S(316))));
-        _txtSifre = GirisAlaniEkle(S(344), "\uE72E", "Şifrenizi girin", sifreMi: true);
+        _txtSifre = GirisAlaniEkle(_kart, S(30), S(344), S(400), "\uE72E", "Şifrenizi girin", sifreMi: true, GirisYap, _lblHata);
 
         // Beni hatırla + Şifremi unuttum
         _kart.Controls.Add(new CheckBox
@@ -96,9 +102,7 @@ public partial class GirisFormu : Form
             LinkBehavior = LinkBehavior.HoverUnderline
         };
         lnkUnuttum.Location = new Point(S(430) - lnkUnuttum.PreferredWidth, S(411));
-        lnkUnuttum.LinkClicked += (s, e) =>
-            MessageBox.Show("Şifrenizi sıfırlamak için müdürle iletişime geçin.", "Şifremi unuttum",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        lnkUnuttum.LinkClicked += (s, e) => KartGoster(_sifreKarti);
         _kart.Controls.Add(lnkUnuttum);
 
         // Giriş düğmesi
@@ -109,49 +113,60 @@ public partial class GirisFormu : Form
             Size = new Size(S(400), S(54)),
             KoseYaricapi = S(12)
         };
-        btnGiris.Click += BtnGiris_Click;
+        btnGiris.Click += (s, e) => GirisYap();
         _kart.Controls.Add(btnGiris);
 
-        // Hata mesajı
-        _lblHata = OrtaliEtiket("", 9.5f, FontStyle.Regular, Color.FromArgb(200, 40, 40), S(512), S(24));
+        // Hata veya bilgi mesajı (uzun mesaj iki satıra geçer)
+        _lblHata.Location = new Point(S(30), S(510));
+        _lblHata.Size = new Size(S(400), S(36));
         _kart.Controls.Add(_lblHata);
+
+        // Sadece tüccarlar kendi kendine kayıt olur; çalışanları müdür ekler
+        _kart.Controls.Add(OrtaliBaglanti("Hesabınız yok mu?  Kayıt olun (tüccar)", S(548), () => KartGoster(_kayitKarti)));
 
         // Ayırıcı çizgi + alt bilgi
         _kart.Controls.Add(new Panel
         {
-            Location = new Point(S(30), S(546)),
+            Location = new Point(S(30), S(576)),
             Size = new Size(S(400), 1),
             BackColor = Color.FromArgb(226, 232, 240)
         });
-        _kart.Controls.Add(OrtaliEtiket("Teknik destek  |  Bilgi işlem birimi", 9.5f, FontStyle.Regular, Gri, S(560), S(24)));
-
-        KartiKonumlandir();
+        _kart.Controls.Add(OrtaliEtiket("Teknik destek  |  Bilgi işlem birimi", 9.5f, FontStyle.Regular, Gri, S(582), S(24)));
     }
 
-    private TextBox GirisAlaniEkle(int y, string ikon, string ipucu, bool sifreMi)
+    /// <summary>
+    /// Beyaz kartlardaki giriş alanı: yuvarlak çerçeve, solda ikon (ikon null ise yok), şifrede sağda göz.
+    /// Enter'a basınca "enter" çalışır; yazı değişince mesaj etiketi temizlenir.
+    /// </summary>
+    private TextBox GirisAlaniEkle(YuvarlakPanel kart, int x, int y, int genislik, string? ikon, string ipucu, bool sifreMi,
+        Action enter, Label mesajEtiketi)
     {
         var cerceve = new YuvarlakPanel
         {
-            Location = new Point(S(30), y),
-            Size = new Size(S(400), S(50)),
+            Location = new Point(x, y),
+            Size = new Size(genislik, S(50)),
             KoseYaricapi = S(12),
             DolguRengi = Color.White,
             KenarRengi = Color.FromArgb(190, 200, 214)
         };
-        _kart.Controls.Add(cerceve);
+        kart.Controls.Add(cerceve);
 
-        cerceve.Controls.Add(new Label
+        if (ikon != null)
         {
-            Text = ikon,
-            Font = IkonFontu(13f),
-            ForeColor = Color.FromArgb(110, 126, 146),
-            BackColor = Color.Transparent,
-            Location = new Point(S(14), S(12)),
-            Size = new Size(S(28), S(26)),
-            TextAlign = ContentAlignment.MiddleCenter
-        });
+            cerceve.Controls.Add(new Label
+            {
+                Text = ikon,
+                Font = IkonFontu(13f),
+                ForeColor = Color.FromArgb(110, 126, 146),
+                BackColor = Color.Transparent,
+                Location = new Point(S(14), S(12)),
+                Size = new Size(S(28), S(26)),
+                TextAlign = ContentAlignment.MiddleCenter
+            });
+        }
 
-        int kutuGenisligi = sifreMi ? S(290) : S(330);
+        int kutuX = ikon != null ? S(50) : S(16);
+        int sagBosluk = sifreMi ? S(52) : S(20);
         var kutu = new TextBox
         {
             BorderStyle = BorderStyle.None,
@@ -160,16 +175,17 @@ public partial class GirisFormu : Form
             BackColor = Color.White,
             PlaceholderText = ipucu,
             UseSystemPasswordChar = sifreMi,
-            Location = new Point(S(50), S(13)),
-            Width = kutuGenisligi
+            MaxLength = 100,
+            Location = new Point(kutuX, S(13)),
+            Width = genislik - kutuX - sagBosluk
         };
-        kutu.TextChanged += (s, e) => _lblHata.Text = "";
+        kutu.TextChanged += (s, e) => mesajEtiketi.Text = "";
         kutu.KeyDown += (s, e) =>
         {
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true;
-                BtnGiris_Click(s, e);
+                enter();
             }
         };
         cerceve.Controls.Add(kutu);
@@ -182,7 +198,7 @@ public partial class GirisFormu : Form
                 Font = IkonFontu(13f),
                 ForeColor = Color.FromArgb(110, 126, 146),
                 BackColor = Color.Transparent,
-                Location = new Point(S(356), S(12)),
+                Location = new Point(genislik - S(44), S(12)),
                 Size = new Size(S(28), S(26)),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Cursor = Cursors.Hand
@@ -194,17 +210,30 @@ public partial class GirisFormu : Form
         return kutu;
     }
 
-    private void BtnGiris_Click(object? sender, EventArgs e)
+    private void GirisYap()
     {
+        MesajYaz(_lblHata, null);
         if (string.IsNullOrWhiteSpace(_txtKullaniciAdi.Text) || string.IsNullOrWhiteSpace(_txtSifre.Text))
         {
-            _lblHata.Text = "Kullanıcı adı ve şifre boş olamaz.";
+            MesajYaz(_lblHata, "Kullanıcı adı ve şifre boş olamaz.");
             return;
         }
 
         try
         {
             var kullanici = _servisler.GirisServisi.GirisYap(_txtKullaniciAdi.Text, _txtSifre.Text);
+
+            // Geçici şifreyle girdiyse (müdür üretti) önce kendi şifresini belirler; vazgeçerse ana ekran açılmaz
+            if (kullanici.SifreDegistirmeli)
+            {
+                using var sifreFormu = new SifreBelirlemeFormu(_servisler.KullaniciServisi, kullanici);
+                if (sifreFormu.ShowDialog(this) != DialogResult.OK)
+                {
+                    _txtSifre.Clear();
+                    MesajYaz(_lblHata, "Yeni şifre belirlemeden giriş yapılamaz.");
+                    return;
+                }
+            }
 
             var anaForm = new AnaForm(_servisler, kullanici);
             anaForm.FormClosed += AnaForm_FormClosed;
@@ -217,7 +246,7 @@ public partial class GirisFormu : Form
         }
         catch (Exception ex)
         {
-            _lblHata.Text = ex.Message;
+            MesajYaz(_lblHata, ex.Message);
         }
     }
 
@@ -226,6 +255,7 @@ public partial class GirisFormu : Form
     {
         if (sender is AnaForm { CikisYapildi: true })
         {
+            KartGoster(_kart);
             Show();
             _txtKullaniciAdi.Focus();
         }
@@ -269,15 +299,18 @@ public partial class GirisFormu : Form
         return font.Name == "Segoe Fluent Icons" ? font : new Font("Segoe MDL2 Assets", boyut);
     }
 
+    // Üç kart da (giriş, kayıt, şifre talebi) aynı yerde durur; sadece biri görünür
     private void KartiKonumlandir()
     {
-        if (_kart == null)
+        foreach (YuvarlakPanel? kart in new[] { _kart, _kayitKarti, _sifreKarti })
         {
-            return;
+            if (kart == null)
+            {
+                continue;
+            }
+            kart.Left = ClientSize.Width - kart.Width - S(70);
+            kart.Top = Math.Max(S(10), (ClientSize.Height - kart.Height) / 2);
         }
-
-        _kart.Left = ClientSize.Width - _kart.Width - S(70);
-        _kart.Top = Math.Max(S(10), (ClientSize.Height - _kart.Height) / 2);
     }
 
     // Arka planı ekranı kaplayacak şekilde, oranı bozmadan çizer (sol taraf sabit)

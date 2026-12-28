@@ -54,6 +54,21 @@ public class AcilirListe : ComboBox
         TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds, ForeColor, YaziBicimi);
     }
 
+    // Açılan liste en az en uzun seçenek kadar geniş olsun (kutu dar olsa bile seçenekler "..." ile kesilmesin)
+    protected override void OnDropDown(EventArgs e)
+    {
+        int enGenis = Width;
+        foreach (object secenek in Items)
+        {
+            int yazi = TextRenderer.MeasureText(GetItemText(secenek), Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
+            enGenis = Math.Max(enGenis, yazi + SystemInformation.VerticalScrollBarWidth + 8);
+        }
+        // Ekranın dışına taşmasın
+        Rectangle ekran = Screen.FromControl(this).WorkingArea;
+        DropDownWidth = Math.Min(enGenis, Math.Max(Width, ekran.Right - PointToScreen(Point.Empty).X));
+        base.OnDropDown(e);
+    }
+
     protected override void OnSelectedIndexChanged(EventArgs e)
     {
         base.OnSelectedIndexChanged(e);

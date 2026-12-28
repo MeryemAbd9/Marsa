@@ -22,6 +22,8 @@ public class ServisKurulumu
     public TanimServisi TanimServisi { get; }
     public KullaniciServisi KullaniciServisi { get; }
     public GirisServisi GirisServisi { get; }
+    public KayitServisi KayitServisi { get; }
+    public YonetimServisi YonetimServisi { get; }
     public OzetServisi OzetServisi { get; }
     public TahsilatServisi TahsilatServisi { get; }
     public RaporServisi RaporServisi { get; }
@@ -56,8 +58,10 @@ public class ServisKurulumu
         AracServisi = new AracServisi(araclar, gemiler, tuccarlar, UcretServisi, OdemeTalebiServisi);
         GemiServisi = new GemiServisi(gemiler, rihtimlar, acenteler, OdemeTalebiServisi);
         TanimServisi = new TanimServisi(tuccarlar, acenteler);
-        KullaniciServisi = new KullaniciServisi(kullanicilar);
+        KullaniciServisi = new KullaniciServisi(kullanicilar, tuccarlar);
         GirisServisi = new GirisServisi(kullanicilar);
+        KayitServisi = new KayitServisi(kullanicilar, tuccarlar);
+        YonetimServisi = new YonetimServisi(kullanicilar, tuccarlar, acenteler, araclar, gemiler, new Repository<Tarife>(db));
         OzetServisi = new OzetServisi(gemiler, araclar, talepler, makbuzlar,
             rihtimlar, new Repository<OdemeTalebiKalemi>(db));
         TahsilatServisi = new TahsilatServisi(talepler, makbuzlar, araclar, gemiler, tuccarlar, acenteler,

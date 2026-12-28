@@ -17,6 +17,9 @@ public class UcretlerSayfasi : Panel
     private static readonly string[] Turler = ["Tümü", "Araç", "Gemi"];
     private static readonly string[] Tarihler = ["Tümü", "Bugün", "Son 7 gün", "Bu ay"];
 
+    // Süzgeç satırında "Durum" kutusunun payı (yüzde)
+    private const float DurumSutunuYuzdesi = 22;
+
     private readonly ServisKurulumu _servisler;
     private readonly Kullanici _kullanici;
     private readonly bool _makbuzlariGorur;
@@ -138,7 +141,7 @@ public class UcretlerSayfasi : Panel
         _suzgecAlani.RowCount = 1;
         // Oranla paylaşılır: pencere daralınca arama kutusu da listeler de birlikte daralır, arama ezilmez
         _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
-        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+        _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, DurumSutunuYuzdesi));
         _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16));
         _suzgecAlani.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 19));
         _suzgecAlani.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -207,8 +210,10 @@ public class UcretlerSayfasi : Panel
         _talepAlani.Visible = !makbuzSekmesi;
         _makbuzAlani.Visible = makbuzSekmesi;
 
-        // Makbuzların hepsi ödenmiş olduğu için durum süzgeci makbuz sekmesinde gizlenir
-        _suzgecAlani.ColumnStyles[1].Width = makbuzSekmesi ? 0 : S(190);
+        // Makbuzların hepsi ödenmiş olduğu için durum süzgeci makbuz sekmesinde gizlenir.
+        // Sütunlar yüzdelik (Percent) olduğu için burada piksel değil yüzde verilir (SuzgecleriKur'daki 22 ile aynı);
+        // eskiden S(190) yazılıyordu: "yüzde 190" sayılıp Tür ve Tarih kutularını "T..." olacak kadar daraltıyordu.
+        _suzgecAlani.ColumnStyles[1].Width = makbuzSekmesi ? 0 : DurumSutunuYuzdesi;
         _cmbDurum.Parent!.Visible = !makbuzSekmesi;
     }
 

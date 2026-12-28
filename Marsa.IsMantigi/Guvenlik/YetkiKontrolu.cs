@@ -55,6 +55,10 @@ public static class YetkiKontrolu
     public static bool LimanaDevredebilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Mudur;
 
+    /// <summary>Ayarlar ekranı: kullanıcılar, kayıt başvuruları, şifre talepleri, tüccarlar, acenteler, tarifeler.</summary>
+    public static bool AyarlariYonetebilir(KullaniciRolu rol) =>
+        rol is KullaniciRolu.Mudur;
+
     /// <summary>İzin yoksa işlemi durdurur.</summary>
     public static void Dogrula(bool izinliMi)
     {

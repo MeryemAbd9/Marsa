@@ -26,6 +26,9 @@ public class AnaForm : Form
     private IslemlerSayfasi? _islemlerSayfasi;
     private UcretlerSayfasi? _ucretlerSayfasi;
     private RaporlarSayfasi? _raporlarSayfasi;
+    private AyarlarSayfasi? _ayarlarSayfasi;
+    private BildirimZili _zil = null!;
+    private readonly Dictionary<MenuSayfasi, MenuOgesi> _menuSayfalari = [];
     private TableLayoutPanel _hazirlananSayfa = null!;
     private TableLayoutPanel _kartAlani = null!;
     private LimanDetayKarti _limanDetayKarti = null!;
@@ -59,13 +62,17 @@ public class AnaForm : Form
         IslemlerSayfasiniOlustur();
         UcretlerSayfasiniOlustur();
         RaporlarSayfasiniOlustur();
+        AyarlarSayfasiniOlustur();
         UstCubuguOlustur();
         YanMenuyuOlustur();
         AsistaniOlustur();
 
-        // Pencere her öne geldiğinde tarih yenilenir (gece açık kalırsa eski tarih kalmasın)
-        Activated += (s, e) => _lblTarih.Text =
-            DateTime.Now.ToString("d MMMM yyyy dddd", CultureInfo.GetCultureInfo("tr-TR"));
+        // Pencere her öne geldiğinde tarih ve bildirim sayısı yenilenir (gece açık kalırsa eski tarih kalmasın)
+        Activated += (s, e) =>
+        {
+            _lblTarih.Text = DateTime.Now.ToString("d MMMM yyyy dddd", CultureInfo.GetCultureInfo("tr-TR"));
+            BildirimleriYenile();
+        };
     }
 
     // Ekran ölçeğine (DPI) göre piksel değeri
@@ -138,6 +145,49 @@ public class AnaForm : Form
             _raporlarSayfasi.Visible = false;
             Controls.Add(_raporlarSayfasi);
         }
+    }
+
+    // DevExpress kullanan sayfa; sadece Müdür için kurulur (diğer rollerde null)
+    private void AyarlarSayfasiniOlustur()
+    {
+        _ayarlarSayfasi = DxSayfalari.AyarlarSayfasiOlustur(_servisler, _kullanici);
+        if (_ayarlarSayfasi != null)
+        {
+            _ayarlarSayfasi.Dock = DockStyle.Fill;
+            _ayarlarSayfasi.Visible = false;
+            // Ayarlar'da başvuru onaylanınca veya şifre talebi kapanınca zildeki sayı hemen değişir
+            _ayarlarSayfasi.BekleyenSayisiDegisti += sayi => _zil.Sayi = sayi;
+            Controls.Add(_ayarlarSayfasi);
+        }
+    }
+
+    // Müdür için: onay bekleyen kayıt başvuruları + şifre talepleri. Diğer rollerde zil boş kalır.
+    private void BildirimleriYenile()
+    {
+        if (_ayarlarSayfasi == null)
+        {
+            return;
+        }
+        try
+        {
+            _zil.Sayi = _servisler.KullaniciServisi.BekleyenIslemSayisi(_kullanici);
+        }
+        catch
+        {
+            // Sayı okunamazsa zil boş kalır; asıl hata sayfalarda görünür
+            _zil.Sayi = 0;
+        }
+    }
+
+    // Zile basınca Ayarlar > Kullanıcılar açılır (bekleyenler listenin en üstünde)
+    private void ZileBasildi()
+    {
+        if (_ayarlarSayfasi == null || !_menuSayfalari.TryGetValue(MenuSayfasi.Ayarlar, out MenuOgesi? oge))
+        {
+            return;
+        }
+        SayfaSec(oge, MenuSayfasi.Ayarlar);
+        _ayarlarSayfasi.KullanicilarSekmesiniAc();
     }
 
     // Ana sayfa: üstte karşılama banner'ı, ortada istatistik kartları ve liman detayları, altta liman durumu ve son işlemler
@@ -355,7 +405,7 @@ public class AnaForm : Form
         };
         cubuk.Controls.Add(kullaniciAlani);
 
-        var lblRol = YeniEtiket(RolAdi(_kullanici.Rol), 10f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.MiddleRight);
+        var lblRol = YeniEtiket(HesapGorunumu.RolAdi(_kullanici.Rol),10f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.MiddleRight);
         lblRol.Dock = DockStyle.Fill;
         kullaniciAlani.Controls.Add(lblRol);
 
@@ -375,11 +425,16 @@ public class AnaForm : Form
     {
         var alan = new Panel { Dock = DockStyle.Right, Width = S(122), BackColor = Color.Transparent };
 
-        // Bildirim özelliği henüz yok; bu yüzden zilde sayı gösterilmez ve tıklanmaz
-        var zil = YeniEtiket("\uEA8F", 10f, FontStyle.Regular, Tema.YaziSoluk, ContentAlignment.MiddleCenter);
-        zil.Font = GirisFormu.IkonFontu(17f);
-        zil.Bounds = new Rectangle(0, S(4), S(44), S(44));
-        alan.Controls.Add(zil);
+        // Müdürde zil, onay bekleyen kayıt başvuruları ve şifre taleplerini sayar; basınca Ayarlar > Kullanıcılar açılır.
+        // Diğer rollerde bildirim yok: sayı gösterilmez ve tıklanmaz.
+        _zil = new BildirimZili { Bounds = new Rectangle(0, S(4), S(44), S(44)) };
+        if (_ayarlarSayfasi != null)
+        {
+            _zil.Cursor = Cursors.Hand;
+            _zil.Click += (s, e) => ZileBasildi();
+            new ToolTip().SetToolTip(_zil, "Onay bekleyen kayıt başvuruları ve şifre talepleri");
+        }
+        alan.Controls.Add(_zil);
 
         alan.Controls.Add(new Panel
         {
@@ -433,6 +488,7 @@ public class AnaForm : Form
 
             menu.Controls.Add(oge);
             _menuOgeleri.Add(oge);
+            _menuSayfalari[sayfa] = oge;
             y += S(50);
         }
 
@@ -562,7 +618,18 @@ public class AnaForm : Form
             _raporlarSayfasi!.Yenile();
         }
 
+        bool ayarlarMi = sayfa == MenuSayfasi.Ayarlar && _ayarlarSayfasi != null;
+        if (ayarlarMi)
+        {
+            _ayarlarSayfasi!.Yenile();
+        }
+        BildirimleriYenile();
+
         _anaSayfa.Visible = anaSayfaMi;
+        if (_ayarlarSayfasi != null)
+        {
+            _ayarlarSayfasi.Visible = ayarlarMi;
+        }
         if (_gemilerSayfasi != null)
         {
             _gemilerSayfasi.Visible = gemilerMi;
@@ -579,7 +646,7 @@ public class AnaForm : Form
         {
             _raporlarSayfasi.Visible = raporlarMi;
         }
-        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !islemlerMi && !ucretlerMi && !raporlarMi;
+        _hazirlananSayfa.Visible = !anaSayfaMi && !gemilerMi && !islemlerMi && !ucretlerMi && !raporlarMi && !ayarlarMi;
     }
 
     private MenuOgesi YeniMenuOgesi(string ad, string ikon, int y)
@@ -607,20 +674,6 @@ public class AnaForm : Form
             MenuSayfasi.Ayarlar => ("Ayarlar", "\uE713"),
             MenuSayfasi.Yardim => ("Yardım", "\uE897"),
             _ => throw new ArgumentException("Menü sayfası tanımlı değil.")
-        };
-    }
-
-    private static string RolAdi(KullaniciRolu rol)
-    {
-        return rol switch
-        {
-            KullaniciRolu.RihtimGozetmeni => "Rıhtım gözetmeni",
-            KullaniciRolu.SahaGozetmeni => "Saha gözetmeni",
-            KullaniciRolu.SahaSorumlusu => "Saha sorumlusu",
-            KullaniciRolu.Maliye => "Maliye",
-            KullaniciRolu.Mudur => "Müdür",
-            KullaniciRolu.Tuccar => "Tüccar",
-            _ => throw new ArgumentException("Kullanıcının rolü tanımlı değil.")
         };
     }
 

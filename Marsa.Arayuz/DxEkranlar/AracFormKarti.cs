@@ -36,6 +36,9 @@ public class AracFormKarti : YuvarlakPanel
     private readonly AcilirListe _cmbTuccar = new();
     private readonly IpucluMetinKutusu _txtYeniTuccar = new() { MaxLength = 100, Ipucu = "Yeni tüccarın adı soyadı" };
     private readonly IpucluMetinKutusu _txtYeniTelefon = new() { MaxLength = 30, Ipucu = "Telefon" };
+    private readonly IpucluMetinKutusu _txtYeniVergi = new() { MaxLength = 24, Ipucu = "Sadece rakam" };
+    private readonly GirisCercevesi _yeniVergiCercevesi;
+    private readonly List<(Label Etiket, Control Kutu)> _yeniVergiSatiri;
     private readonly TextBox _txtAgirlik = new() { MaxLength = 12 };
     private readonly TextBox _txtDeger = new() { MaxLength = 15 };
     private readonly AcilirListe _cmbYontem = new();
@@ -72,6 +75,9 @@ public class AracFormKarti : YuvarlakPanel
         SatirEkle(("Şasi no", _txtSasiNo));
         SatirEkle(("Geldiği gemi", _cmbGemi));
         _tuccarCercevesi = SatirEkle(("Tüccar", _cmbTuccar))[0];
+        // Sadece "+ Yeni" tüccar modunda görünen satır
+        _yeniVergiCercevesi = SatirEkle(("Yeni tüccarın Vergi / Kimlik No (isteğe bağlı)", _txtYeniVergi))[0];
+        _yeniVergiSatiri = _satirlar[^1];
         SatirEkle(("Ağırlık (ton)", _txtAgirlik), ("Araç değeri (USD)", _txtDeger));
         SatirEkle(("Boşaltma yöntemi", _cmbYontem));
         SatirEkle(("Tür (isteğe bağlı)", _txtTur), ("Renk (isteğe bağlı)", _txtRenk));
@@ -154,9 +160,15 @@ public class AracFormKarti : YuvarlakPanel
         _tuccarEkleniyor = ekleniyor;
         _txtYeniTuccar.Clear();
         _txtYeniTelefon.Clear();
+        _txtYeniVergi.Clear();
         _tuccarCercevesi.Visible = !ekleniyor;
         _yeniTuccarCercevesi.Visible = ekleniyor;
         _yeniTelefonCercevesi.Visible = ekleniyor;
+        _yeniVergiCercevesi.Visible = ekleniyor;
+        _yeniVergiSatiri[0].Etiket.Visible = ekleniyor;
+        // Vergi satırı eklenip çıkınca alanların yeri ve kayan alanın boyu değişir
+        _kaydirma.Icerik.PerformLayout();
+        _kaydirma.Yenile();
         _btnTuccar.Text = ekleniyor ? "Listeden" : "+ Yeni";
         _btnTuccar.Invalidate();
         if (ekleniyor)
@@ -177,7 +189,7 @@ public class AracFormKarti : YuvarlakPanel
             if (_tuccarEkleniyor)
             {
                 Tuccar tuccar = _servisler.TanimServisi.TuccarEkle(_kullanici, _txtYeniTuccar.Text,
-                    string.IsNullOrWhiteSpace(_txtYeniTelefon.Text) ? null : _txtYeniTelefon.Text);
+                    string.IsNullOrWhiteSpace(_txtYeniTelefon.Text) ? null : _txtYeniTelefon.Text, _txtYeniVergi.Text);
                 ListeyiDoldur(_cmbTuccar, _servisler.AracServisi.FormSecenekleri(_kullanici, _duzeltilenId).Tuccarlar
                     .Select(t => new Secenek(t.Id, t.Ad)), tuccar.Id);
                 TuccarModu(false);
@@ -302,6 +314,12 @@ public class AracFormKarti : YuvarlakPanel
         int y = S(38);
         foreach (var satir in _satirlar)
         {
+            // Vergi / Kimlik No satırı sadece yeni tüccar eklenirken yer kaplar
+            if (satir == _yeniVergiSatiri && !_tuccarEkleniyor)
+            {
+                continue;
+            }
+
             // İki alanlı satırda alanlar yan yana, aralarında 8 piksel.
             // Kart dar olup etiketler sığmıyorsa alanlar alt alta dizilir.
             int yanYanaGenislik = (genislik - (satir.Count - 1) * S(8)) / satir.Count;

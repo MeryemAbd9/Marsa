@@ -253,8 +253,8 @@ namespace Marsa.VeriErisim.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("AktifMi")
-                        .HasColumnType("bit");
+                    b.Property<int>("Durum")
+                        .HasColumnType("int");
 
                     b.Property<string>("KullaniciAdi")
                         .IsRequired()
@@ -263,9 +263,15 @@ namespace Marsa.VeriErisim.Migrations
                     b.Property<int>("Rol")
                         .HasColumnType("int");
 
+                    b.Property<bool>("SifreDegistirmeli")
+                        .HasColumnType("bit");
+
                     b.Property<string>("SifreHash")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SifreTalebiZamani")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("TuccarId")
                         .HasColumnType("int");
@@ -563,7 +569,15 @@ namespace Marsa.VeriErisim.Migrations
                     b.Property<string>("Telefon")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("VergiKimlikNo")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("VergiKimlikNo")
+                        .IsUnique()
+                        .HasFilter("[VergiKimlikNo] IS NOT NULL");
 
                     b.ToTable("Tuccarlar");
                 });

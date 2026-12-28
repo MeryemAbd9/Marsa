@@ -90,7 +90,9 @@ public class IlkKurulumTestleri
         Assert.False(_servis.IlkKurulumGerekliMi());
         Kullanici mudur = _servis.GirisYap(GirisServisi.IlkMudurKullaniciAdi, "Liman2026");
         Assert.Equal(KullaniciRolu.Mudur, mudur.Rol);
-        Assert.True(mudur.AktifMi);
+        Assert.Equal(HesapDurumu.Aktif, mudur.Durum);
+        // İlk müdür şifresini kendisi belirledi: değiştirmesi gerekmez
+        Assert.False(mudur.SifreDegistirmeli);
         // Şifre düz saklanmaz
         Assert.NotEqual("Liman2026", mudur.SifreHash);
     }

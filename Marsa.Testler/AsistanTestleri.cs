@@ -291,6 +291,19 @@ public class AsistanTestleri
         Assert.Contains("GECİKMEDEKİ GEMİLER (0)", _yz.SonTalimat);
     }
 
+    [Fact]
+    public async Task Mudur_BosListeAcikcaYokYazar_TalimatSoruyuTekrarlamaDer()
+    {
+        // Hiç araç yok: dört listenin dördü de boş
+        await _servis.SorAsync(_ortam.Mudur, Soru("Dikkat gerektirenler neler?"));
+
+        string veri = _yz.SonTalimat[_yz.SonTalimat.IndexOf("VERİ:", StringComparison.Ordinal)..];
+        int yokSayisi = veri.Split(AsistanServisi.BosListeYazisi).Length - 1;
+        Assert.Equal(4, yokSayisi);
+        Assert.Contains("soruyu veya liste başlığını tekrar etme", _yz.SonTalimat);
+        Assert.Contains(AsistanServisi.BosListeYazisi, _servis.MudurListeMetni(_ortam.Mudur));
+    }
+
     // ---------- Rapor yorumu ----------
 
     [Fact]

@@ -315,11 +315,14 @@ public class AsistanServisi
         return metin.ToString().TrimEnd();
     }
 
+    // Boş liste açıkça "YOK" yazılır; küçük modeller boş başlığı görünce soruyu tekrar edebiliyor
+    public const string BosListeYazisi = "- YOK (bu listede hiç kayıt yok).";
+
     private static void Yoksa(StringBuilder metin, int sayi)
     {
         if (sayi == 0)
         {
-            metin.AppendLine("- Yok.");
+            metin.AppendLine(BosListeYazisi);
         }
         metin.AppendLine();
     }
@@ -407,7 +410,9 @@ public class AsistanServisi
               "senaryo tutarlarını kullan; 2, 4, 5, 6 gün gibi veride olmayan bir gün sorulursa tutarı tahmin etme, " +
               "en yakın senaryoları söyle ve kesin tutar için ödeme talebini beklemesini öner.\n"
             : "Kullanıcı liman MÜDÜRÜ. VERİ'deki dört listeyi kullan. \"Dikkat gerektirenler\" sorulursa 1, 2 ve 3. " +
-              "listeleri, \"ödenmemiş talebi olan tüccarlar\" sorulursa 4. listeyi özetle; en acil olanı önce yaz.\n";
+              "listeleri, \"ödenmemiş talebi olan tüccarlar\" sorulursa 4. listeyi özetle; en acil olanı önce yaz. " +
+              "Bir listede \"YOK\" yazıyorsa o konu için tek cümleyle \"yok\" de (örn. \"Gecikmedeki gemi yok.\"); " +
+              "soruyu veya liste başlığını tekrar etme, olmayan kayıt uydurma.\n";
 
         return TemelKurallar() + rolKurali + "\nVERİ:\n" + veri;
     }

@@ -48,6 +48,10 @@ public class MarsaDbContext : DbContext
         modelBuilder.Entity<OdemeTalebi>().HasIndex(o => o.TalepNo).IsUnique();
         modelBuilder.Entity<Makbuz>().HasIndex(m => m.MakbuzNo).IsUnique();
 
+        // Vergi / Kimlik No: boş olabilir (eski kayıtlar), doluysa tekrar etmez
+        modelBuilder.Entity<Tuccar>().Property(t => t.VergiKimlikNo).HasMaxLength(20);
+        modelBuilder.Entity<Tuccar>().HasIndex(t => t.VergiKimlikNo).IsUnique().HasFilter("[VergiKimlikNo] IS NOT NULL");
+
         // Başlangıç verileri (rıhtımlar, ayarlar, tarifeler)
         BaslangicVerisi.Ekle(modelBuilder);
 

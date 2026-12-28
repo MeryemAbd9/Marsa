@@ -1,5 +1,6 @@
 ﻿using Marsa.IsMantigi.Guvenlik;
 using Marsa.IsMantigi.Servisler;
+using Marsa.VeriErisim.Enumlar;
 using Marsa.VeriErisim.Varliklar;
 
 namespace Marsa.Testler;
@@ -57,7 +58,7 @@ public class GirisTestleri
         var depo = new SahteRepository<Kullanici>();
         var servis = new GirisServisi(depo);
         servis.IlkMuduruOlustur("Deneme123!");
-        depo.TumunuGetir()[0].AktifMi = false;
+        depo.TumunuGetir()[0].Durum = HesapDurumu.Pasif;
 
         Assert.Throws<UnauthorizedAccessException>(() => servis.GirisYap("mudur", "Deneme123!"));
     }
