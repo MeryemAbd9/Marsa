@@ -90,12 +90,12 @@ Bitti: varlıklar, enumlar, DbContext, migration'lar, başlangıç verisi, hesap
 Sıradaki: giriş kartı + gerçek giriş, ana ekran, gemi/araç/talep/makbuz ekranları, tüccar ekranı, müdür ekranları, yapay zeka asistanı, raporlar, README, rapor.
 
 ## 9. Öğrenciyle çalışma şekli
-- Açıklamaları **Arapça (Suriye lehçesi) veya Türkçe** yap. **İngilizce yazma.**
+- Açıklamaları **Arapça veya Türkçe** yap. **İngilizce yazma.**
 - Arapça ile Türkçeyi aynı satırda karıştırma: Türkçe adlar ayrı satırda/kod bloğunda, Arapça açıklama altında.
 - Küçük adımlarla ilerle; önce fikri anlat, sonra kodu ver, her dosya için tek cümleyle "neden yazdık" açıkla.
 - Bir karar gerekiyorsa (tasarım, kural) **önce öğrenciye sor**, kendi kafana göre ekleme.
 - Her adımdan sonra: derle (Ctrl+Shift+B) → hata yoksa commit.
 
 ## 10. Sonra yapılacak
-- **Gemi gecikmesi ödeme yapılmadığı için büyümemeli.** Ödeme aynı gün zorunludur; ödenmezse hukuki süreç başlar. Teslimden sonra babamın kuralına göre değiştirilecek. (Şu an rıhtım ücreti, ödeme yapılmadıkça gecikme günleriyle artmaya devam ediyor.)
-- **Pencere sadece belirli boyutlarda küçültülebiliyor.** Babama teslimden önce düzeltilecek.
+- **Gemi gecikmesi ödeme yapılmadığı için büyümemeli.** Ödeme aynı gün zorunludur; ödenmezse hukuki süreç başlar. Teslimden sonra liman işleyişine göre değiştirilecek. (Şu an rıhtım ücreti, ödeme yapılmadıkça gecikme günleriyle artmaya devam ediyor.)
+- **Pencere sadece belirli boyutlarda küçültülebiliyor.** Gerçek kullanımdan önce düzeltilecek.

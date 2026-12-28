@@ -5,6 +5,8 @@ Fırat Üniversitesi Nesne Tabanlı Programlama dönem projesi. Ro-Ro gemileriyl
 ardiye ücretlerini, gemilerin rıhtım ücretini, ödeme taleplerini ve makbuzları yönetir.
 
 > Programdaki bütün fiyatlar örnektir, gerçek liman verisi değildir.
+>
+> Görseller yapay zekâ ile üretilmiştir.
 
 ## Kurulum (setup ile)
 1. `Marsa_Kurulum_<sürüm>.exe` dosyasını çalıştırın (GitHub "Releases" sayfasından veya USB'den).
