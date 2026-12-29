@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 
@@ -45,27 +46,75 @@ public class GeminiIstemcisi : IYapayZekaIstemcisi
     public async Task<string> CevapAlAsync(string sistemTalimati, IReadOnlyList<SohbetMesaji> mesajlar,
         CancellationToken iptal = default)
     {
-        // Gemini'de asistanın rolü "model" adıyla gönderilir
-        var govde = new
+        using HttpResponseMessage yanit = await GonderAsync($"models/{Model}:generateContent",
+            Govde(sistemTalimati, mesajlar), false, iptal);
+        string yanitMetni = await yanit.Content.ReadAsStringAsync(iptal);
+        return CevabiCoz(yanitMetni);
+    }
+
+    /// <summary>
+    /// Cevabı akış olarak alır (streamGenerateContent, "data: {...}" satırları).
+    /// Gemini'de uzunluk talimatla kısa tutulur; enFazlaParca sınırı burada kullanılmaz, çünkü
+    /// bazı modellerde "düşünme" de bu sınırdan yer ve cevap yarıda kesilebilir.
+    /// </summary>
+    public async IAsyncEnumerable<string> AkisAlAsync(string sistemTalimati, IReadOnlyList<SohbetMesaji> mesajlar,
+        int enFazlaParca, [EnumeratorCancellation] CancellationToken iptal = default)
+    {
+        using HttpResponseMessage yanit = await GonderAsync($"models/{Model}:streamGenerateContent?alt=sse",
+            Govde(sistemTalimati, mesajlar), true, iptal);
+        await using Stream akis = await yanit.Content.ReadAsStreamAsync(iptal);
+        using var okuyucu = new StreamReader(akis, Encoding.UTF8);
+
+        bool yaziGeldi = false;
+        while (await okuyucu.ReadLineAsync(iptal) is string satir)
         {
-            systemInstruction = new { parts = new[] { new { text = sistemTalimati } } },
-            contents = mesajlar.Select(m => new
+            if (!satir.StartsWith("data:", StringComparison.Ordinal))
             {
-                role = m.KullaniciMi ? "user" : "model",
-                parts = new[] { new { text = m.Metin } }
-            }),
-            // Düşük sıcaklık: cevaplar daha tutarlı, uydurma daha az
-            generationConfig = new { temperature = 0.2 }
+                continue;
+            }
+            string parca = AkisSatiriniCoz(satir["data:".Length..].Trim());
+            if (parca.Length > 0)
+            {
+                yaziGeldi = true;
+                yield return parca;
+            }
+        }
+
+        if (!yaziGeldi)
+        {
+            throw new YapayZekaHatasi("Gemini boş bir cevap döndürdü. Soruyu farklı yazıp tekrar deneyin.");
+        }
+    }
+
+    /// <summary>Gemini uzak bir servistir; önceden yüklenecek model yoktur.</summary>
+    public Task IsitAsync(CancellationToken iptal = default) => Task.CompletedTask;
+
+    // Gemini'de asistanın rolü "model" adıyla gönderilir
+    private static object Govde(string sistemTalimati, IReadOnlyList<SohbetMesaji> mesajlar) => new
+    {
+        systemInstruction = new { parts = new[] { new { text = sistemTalimati } } },
+        contents = mesajlar.Select(m => new
+        {
+            role = m.KullaniciMi ? "user" : "model",
+            parts = new[] { new { text = m.Metin } }
+        }),
+        // Düşük sıcaklık: cevaplar daha tutarlı, uydurma daha az
+        generationConfig = new { temperature = 0.2 }
+    };
+
+    // İsteği gönderir; bağlantı ve HTTP hatalarını anlaşılır Türkçe mesaja çevirir (anahtar hiçbir mesajda görünmez)
+    private async Task<HttpResponseMessage> GonderAsync(string adres, object govde, bool akis, CancellationToken iptal)
+    {
+        using var istek = new HttpRequestMessage(HttpMethod.Post, adres)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(govde), Encoding.UTF8, "application/json")
         };
 
-        using var icerik = new StringContent(JsonSerializer.Serialize(govde), Encoding.UTF8, "application/json");
-
         HttpResponseMessage yanit;
-        string yanitMetni;
         try
         {
-            yanit = await _istemci.PostAsync($"models/{Model}:generateContent", icerik, iptal);
-            yanitMetni = await yanit.Content.ReadAsStringAsync(iptal);
+            yanit = await _istemci.SendAsync(istek,
+                akis ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead, iptal);
         }
         catch (HttpRequestException)
         {
@@ -78,9 +127,52 @@ public class GeminiIstemcisi : IYapayZekaIstemcisi
 
         if (!yanit.IsSuccessStatusCode)
         {
-            throw new YapayZekaHatasi(AnahtariGizle(HataMesaji(yanit.StatusCode, yanitMetni, Model)));
+            string hataMetni = await yanit.Content.ReadAsStringAsync(iptal);
+            HttpStatusCode kod = yanit.StatusCode;
+            yanit.Dispose();
+            throw new YapayZekaHatasi(AnahtariGizle(HataMesaji(kod, hataMetni, Model)));
         }
-        return CevabiCoz(yanitMetni);
+        return yanit;
+    }
+
+    /// <summary>
+    /// Akıştaki bir "data:" satırının JSON'undaki yazı (düşünce parçaları hariç). Yazı yoksa boş metin.
+    /// </summary>
+    public static string AkisSatiriniCoz(string json)
+    {
+        try
+        {
+            using JsonDocument belge = JsonDocument.Parse(json);
+            return ParcalarinYazisi(belge.RootElement) ?? string.Empty;
+        }
+        catch (JsonException)
+        {
+            throw new YapayZekaHatasi("Gemini'den gelen cevap okunamadı.");
+        }
+    }
+
+    // candidates[0].content.parts[].text; "düşünce" parçaları (thought = true) atlanır. Aday yoksa null.
+    private static string? ParcalarinYazisi(JsonElement kok)
+    {
+        if (!kok.TryGetProperty("candidates", out JsonElement adaylar) || adaylar.GetArrayLength() == 0)
+        {
+            return null;
+        }
+
+        var metin = new StringBuilder();
+        if (adaylar[0].TryGetProperty("content", out JsonElement icerik)
+            && icerik.TryGetProperty("parts", out JsonElement parcalar))
+        {
+            foreach (JsonElement parca in parcalar.EnumerateArray())
+            {
+                bool dusunceMi = parca.TryGetProperty("thought", out JsonElement d) && d.ValueKind == JsonValueKind.True;
+                if (!dusunceMi && parca.TryGetProperty("text", out JsonElement yazi))
+                {
+                    metin.Append(yazi.GetString());
+                }
+            }
+        }
+        return metin.ToString();
     }
 
     /// <summary>
@@ -92,26 +184,10 @@ public class GeminiIstemcisi : IYapayZekaIstemcisi
         try
         {
             using JsonDocument belge = JsonDocument.Parse(json);
-            if (!belge.RootElement.TryGetProperty("candidates", out JsonElement adaylar) || adaylar.GetArrayLength() == 0)
-            {
-                throw new YapayZekaHatasi("Gemini cevap vermedi (soru güvenlik süzgecine takılmış olabilir).");
-            }
+            string? yazi = ParcalarinYazisi(belge.RootElement)
+                ?? throw new YapayZekaHatasi("Gemini cevap vermedi (soru güvenlik süzgecine takılmış olabilir).");
 
-            var metin = new StringBuilder();
-            if (adaylar[0].TryGetProperty("content", out JsonElement icerik)
-                && icerik.TryGetProperty("parts", out JsonElement parcalar))
-            {
-                foreach (JsonElement parca in parcalar.EnumerateArray())
-                {
-                    bool dusunceMi = parca.TryGetProperty("thought", out JsonElement d) && d.ValueKind == JsonValueKind.True;
-                    if (!dusunceMi && parca.TryGetProperty("text", out JsonElement yazi))
-                    {
-                        metin.Append(yazi.GetString());
-                    }
-                }
-            }
-
-            string cevap = metin.ToString().Trim();
+            string cevap = yazi.Trim();
             if (cevap.Length == 0)
             {
                 throw new YapayZekaHatasi("Gemini boş bir cevap döndürdü. Soruyu farklı yazıp tekrar deneyin.");

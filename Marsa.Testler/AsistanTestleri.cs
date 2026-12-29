@@ -304,6 +304,249 @@ public class AsistanTestleri
         Assert.Contains(AsistanServisi.BosListeYazisi, _servis.MudurListeMetni(_ortam.Mudur));
     }
 
+    // ---------- Hazır sorular: liste ve toplam programdan ----------
+
+    // A1: 15 gündür sahada (145,30 USD). A2: ödenip çıkmış araç (sahada değil).
+    private void SahadaVeCikmisAracHazirla()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+        Arac cikan = _ortam.GunlukArac(3, SasiA2);
+        _ortam.Ode(_ortam.TalepCikar(cikan));
+        _ortam.CikisYap(cikan);
+    }
+
+    [Fact]
+    public void Hazir_Borcum_SadeceSahadakiAraclarVeProgramToplami()
+    {
+        SahadaVeCikmisAracHazirla();
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum ne kadar?"), HazirSoru.Borcum);
+
+        Assert.NotNull(istek.ProgramMetni);
+        Assert.Contains(SasiA1, istek.ProgramMetni);
+        Assert.DoesNotContain(SasiA2, istek.ProgramMetni);
+        Assert.Contains("Toplam: " + AsistanServisi.Para(145.3m), istek.ProgramMetni);
+        Assert.Contains("(1)", istek.ProgramMetni);
+    }
+
+    [Fact]
+    public void Hazir_YapayZekayaSadeceKisaOzetGider()
+    {
+        SahadaVeCikmisAracHazirla();
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum ne kadar?"), HazirSoru.Borcum);
+
+        // Şasi numarası, tutar ve sahada olmayan araç yapay zekâya gitmez; notlarda hiç sayı yok
+        Assert.DoesNotContain(SasiA1, istek.Talimat);
+        Assert.DoesNotContain(SasiA2, istek.Talimat);
+        Assert.DoesNotContain("USD", istek.Talimat);
+        string notlar = istek.Talimat[istek.Talimat.IndexOf("NOTLAR:", StringComparison.Ordinal)..];
+        Assert.DoesNotContain(notlar, char.IsDigit);
+        Assert.Contains("Ardiyesi işleyen aracınız var", notlar);
+        Assert.Contains("en fazla 2 kısa", istek.Talimat);
+        // Soru yapay zekâya gitmez (küçük model soruyu kendisi cevaplamaya çalışıyor)
+        Assert.DoesNotContain("Borcum", Assert.Single(istek.Mesajlar).Metin);
+        Assert.Equal(AsistanServisi.KisaYorumParcasi, istek.EnFazlaParca);
+        Assert.Single(istek.Mesajlar);
+        Assert.True(istek.Talimat.Length < 1500, $"Talimat {istek.Talimat.Length} karakter.");
+    }
+
+    [Fact]
+    public void Hazir_YarinVeUcGunSonra_ToplamVeFarkProgramdan()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+
+        string yarin = _servis.Hazirla(_ortam.TuccarA, Soru("Yarın?"), HazirSoru.YarinAlirsam).ProgramMetni!;
+        string ucGun = _servis.Hazirla(_ortam.TuccarA, Soru("3 gün?"), HazirSoru.UcGunSonra).ProgramMetni!;
+
+        Assert.Contains($"16. gün: {AsistanServisi.Para(148.06m)}", yarin);
+        Assert.Contains($"fark +{AsistanServisi.Para(2.76m)}", yarin);
+        Assert.Contains($"18. gün: {AsistanServisi.Para(153.58m)}", ucGun);
+        Assert.Contains($"bugün {AsistanServisi.Para(145.3m)}", ucGun);
+    }
+
+    [Fact]
+    public void Hazir_AzamiSureyeKalan_ProgramHesaplar()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+
+        string metin = _servis.Hazirla(_ortam.TuccarA, Soru("180 gün?"), HazirSoru.AzamiSureyeKalan).ProgramMetni!;
+
+        Assert.Contains($"{SasiA1} (Otomobil): 15. gün, 165 gün kaldı", metin);
+    }
+
+    [Fact]
+    public void Hazir_AracYoksaAcikcaYazar()
+    {
+        string metin = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum?"), HazirSoru.Borcum).ProgramMetni!;
+
+        Assert.Contains("Sahada aracınız yok", metin);
+    }
+
+    [Fact]
+    public void Hazir_KalemlerAyarlardanGelir()
+    {
+        string metin = _servis.Hazirla(_ortam.TuccarA, Soru("Kalemler?"), HazirSoru.KalemlerNeDemek).ProgramMetni!;
+
+        Assert.Contains("10 gün içinde çıkarsa alınmaz", metin);
+        Assert.Contains("Azami saha süresi 180 gündür", metin);
+    }
+
+    [Fact]
+    public void Hazir_MudurDikkatGerektirenler_ListeProgramdan()
+    {
+        _ortam.GunlukArac(170, SasiA1);
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.Mudur, Soru("Dikkat?"), HazirSoru.DikkatGerektirenler);
+
+        Assert.Contains($"{SasiA1} — Örnek Tüccar A, 170. gün, 10 gün kaldı", istek.ProgramMetni);
+        Assert.Contains("Gecikmedeki gemiler (0):" + Environment.NewLine + "• Yok", istek.ProgramMetni);
+        Assert.DoesNotContain(SasiA1, istek.Talimat);
+        Assert.Contains("dolmak üzere olan araç var", istek.Talimat);
+        Assert.Contains("Gecikmedeki gemi yok.", istek.Talimat);
+        Assert.Contains("liman müdürü", istek.Talimat);
+    }
+
+    [Theory]
+    [InlineData("Ardiyesi işleyen aracınızı erken almanız iyi olur.", false)]
+    [InlineData("Araçlarınızın borcu toplamda 15 TL'dir.", true)]
+    [InlineData("3 gün sonra ödeyeceğiniz ücret 2 lira olacak.", true)]
+    [InlineData("Toplam 1.074,60 USD ödersiniz.", true)]
+    public void Hazir_YapayZekaTutarYazarsaUyariCikar(string cevap, bool uyariVar)
+    {
+        _ortam.GunlukArac(15, SasiA1);
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum?"), HazirSoru.Borcum);
+
+        Assert.Equal(uyariVar, AsistanServisi.TutarUyarisi(istek, cevap) != null);
+    }
+
+    [Fact]
+    public void Hazir_MudurOdenmemisTuccarlar_ToplamProgramdan()
+    {
+        OdemeTalebi talep = _ortam.TalepCikar(_ortam.GunlukArac(15, SasiA1));
+
+        string metin = _servis.Hazirla(_ortam.Mudur, Soru("Tüccarlar?"), HazirSoru.OdenmemisTuccarlar).ProgramMetni!;
+
+        Assert.Contains("Örnek Tüccar A — 1 talep, " + AsistanServisi.Para(talep.ToplamUsd), metin);
+        Assert.Contains("Toplam: " + AsistanServisi.Para(talep.ToplamUsd), metin);
+    }
+
+    [Fact]
+    public void Hazir_BaskaRolunSorusuKabulEdilmez()
+    {
+        Assert.Throws<ArgumentException>(() => _servis.Hazirla(_ortam.TuccarA, Soru("?"), HazirSoru.DikkatGerektirenler));
+        Assert.Throws<ArgumentException>(() => _servis.Hazirla(_ortam.Mudur, Soru("?"), HazirSoru.Borcum));
+    }
+
+    [Fact]
+    public async Task Hazir_YapayZekaYorumuAkistanGelir()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+        _yz.Cevap = "Aracınızın ardiyesi işliyor, erken almanız iyi olur.";
+
+        string cevap = await _servis.SorAsync(_ortam.TuccarA, Soru("Borcum?"), HazirSoru.Borcum);
+
+        Assert.Equal(_yz.Cevap, cevap);
+        Assert.Equal(AsistanServisi.KisaYorumParcasi, _yz.SonEnFazlaParca);
+    }
+
+    // ---------- Serbest sorular: sadece gereken veri ----------
+
+    [Fact]
+    public void Serbest_SahadaOlmayanAraclarGitmez_ProgramListesiGosterilir()
+    {
+        SahadaVeCikmisAracHazirla();
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum ne kadar?"));
+
+        Assert.Contains(SasiA1, istek.Talimat);
+        Assert.DoesNotContain(SasiA2, istek.Talimat);
+        Assert.Contains("Toplam: " + AsistanServisi.Para(145.3m), istek.ProgramMetni);
+        Assert.Equal(AsistanServisi.SerbestCevapParcasi, istek.EnFazlaParca);
+    }
+
+    [Fact]
+    public void Serbest_CikanAraclarSadeceSorulursaGider()
+    {
+        SahadaVeCikmisAracHazirla();
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Çıkan araçlarım hangileri?"));
+
+        Assert.Contains(SasiA2, istek.Talimat);
+        Assert.Contains("SAHADA OLMAYAN", istek.Talimat);
+    }
+
+    [Fact]
+    public void Serbest_KurallarVeSenaryolarSadeceSorulursaGider()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+
+        string borc = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum ne kadar?")).Talimat;
+        string ardiye = _servis.Hazirla(_ortam.TuccarA, Soru("Ardiye ne demek?")).Talimat;
+
+        Assert.DoesNotContain("ÜCRET KALEMLERİNİN ANLAMI", borc);
+        Assert.DoesNotContain("senaryolar", borc);
+        Assert.Contains("ÜCRET KALEMLERİNİN ANLAMI", ardiye);
+    }
+
+    [Fact]
+    public void Serbest_TutarSorulmadiysaProgramListesiYok()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+
+        Assert.Null(_servis.Hazirla(_ortam.TuccarA, Soru("Merhaba")).ProgramMetni);
+        Assert.Null(_servis.Hazirla(_ortam.Mudur, Soru("Merhaba")).ProgramMetni);
+    }
+
+    [Fact]
+    public void Serbest_YarinSorulursaYarinListesiGosterilir()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Yarın alırsam kaç para öderim?"));
+
+        Assert.Contains("yarın", istek.ProgramMetni);
+        Assert.Contains(AsistanServisi.Para(148.06m), istek.ProgramMetni);
+    }
+
+    // ---------- Tutar kontrolü ----------
+
+    [Theory]
+    [InlineData("Borcunuz 145,30 USD.", false)]
+    [InlineData("Borcunuz 145.30 USD.", false)]
+    [InlineData("Toplam borcunuz 1.467,70 USD.", true)]
+    [InlineData("Yaklaşık 250 USD ödersiniz.", true)]
+    [InlineData("29.12.2026 tarihinde 3 aracınız 15. gününde.", false)]
+    [InlineData("Ödemeyi bugün yaparsanız sorun olmaz.", false)]
+    public void TutarUyarisi_ProgramdaOlmayanTutarYakalanir(string cevap, bool uyariVar)
+    {
+        _ortam.GunlukArac(15, SasiA1);
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum ne kadar?"));
+
+        Assert.Equal(uyariVar, AsistanServisi.TutarUyarisi(istek, cevap) != null);
+    }
+
+    [Fact]
+    public void Tutarlar_TurkceVeNoktaliBicimleriOkunur()
+    {
+        HashSet<decimal> tutarlar = AsistanServisi.Tutarlar("1.467,70 USD, 145,3 USD, 12.300,00, 75 dolar, 172. gün, 29.12.2026");
+
+        Assert.Equal(new HashSet<decimal> { 1467.70m, 145.3m, 12300m, 75m }, tutarlar);
+    }
+
+    // ---------- Isınma ----------
+
+    [Fact]
+    public async Task Isinma_SadeceTuccarVeMudur_HataVermez()
+    {
+        Assert.True(await _servis.IsitAsync(_ortam.TuccarA));
+        Assert.False(await _servis.IsitAsync(_ortam.Maliye));
+        Assert.Equal(1, _yz.IsitmaSayisi);
+
+        _yz.Hata = "Ollama çalışmıyor.";
+        Assert.False(await _servis.IsitAsync(_ortam.Mudur));
+    }
+
     // ---------- Rapor yorumu ----------
 
     [Fact]

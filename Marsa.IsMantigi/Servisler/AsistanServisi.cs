@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Marsa.IsMantigi.Guvenlik;
 using Marsa.IsMantigi.Hesaplama;
 using Marsa.IsMantigi.YapayZeka;
@@ -11,14 +12,26 @@ namespace Marsa.IsMantigi.Servisler;
 
 /// <summary>
 /// Yapay zekâ asistanı (Tüccar ve Müdür). SADECE OKUR, hiçbir işlem yapmaz.
-/// Bütün sayıları program mevcut servislerden, kullanıcının yetkisiyle alır ve hesaplar
-/// (örn. "yarın alırsam" senaryoları mevcut ücret kurallarıyla hesaplanır).
-/// Yapay zekâya bu hazır sayılar "VERİ" olarak gider; yapay zekâ sadece açıklar, kendisi hesaplamaz.
+/// Bütün sayıları program mevcut servislerden, kullanıcının yetkisiyle alır ve hesaplar.
+/// Hazır sorularda liste, tutarlar ve toplam doğrudan programdan gelir; yapay zekâ altına sadece
+/// 1-2 cümlelik kısa bir yorum yazar. Serbest sorularda yapay zekâya sadece sorunun gerektirdiği veri gider
+/// ve yapay zekânın yazdığı tutarlar programın tutarlarıyla karşılaştırılır.
 /// </summary>
-public class AsistanServisi
+public partial class AsistanServisi
 {
-    /// <summary>Yapay zekâya gönderilen en fazla geçmiş mesaj sayısı (son soru dahil).</summary>
-    public const int EnFazlaMesaj = 10;
+    /// <summary>Yapay zekâya gönderilen en fazla geçmiş mesaj sayısı (son soru dahil). Kısa geçmiş = kısa istem = hızlı cevap.</summary>
+    public const int EnFazlaMesaj = 6;
+
+    /// <summary>Hazır sorulardaki kısa yorumun en fazla uzunluğu (model parçası; 1-2 cümleye yeter).</summary>
+    public const int KisaYorumParcasi = 90;
+
+    /// <summary>Serbest sorulardaki cevabın en fazla uzunluğu (model parçası).</summary>
+    public const int SerbestCevapParcasi = 200;
+
+    /// <summary>Yapay zekâ programın hesabında olmayan bir tutar yazarsa cevabın altında gösterilen uyarı.</summary>
+    public const string TutarUyariMetni =
+        "Dikkat: yapay zekânın yazdığı bazı tutarlar programın hesabında yok. Doğru tutarlar programın " +
+        "listesindedir; kesin tutar ödeme talebinde yazar.";
 
     private static readonly CultureInfo Turkce = CultureInfo.GetCultureInfo("tr-TR");
 
@@ -62,10 +75,31 @@ public class AsistanServisi
     // =====================================================================
 
     /// <summary>
-    /// Sohbetin son mesajı (kullanıcının sorusu) için cevap ister. Veri her soruda yeniden okunur.
-    /// Veri bu metodu çağıran iş parçacığında okunur; sadece yapay zekâya gidiş-dönüş beklenir.
+    /// Isınma: Tüccar veya Müdür girince arka planda çağrılır; yerel model belleğe yüklenir ve orada kalır.
+    /// Hiçbir zaman hata fırlatmaz (yapay zekâ yoksa sadece false döner); program bunu beklemez.
     /// </summary>
-    public Task<string> SorAsync(Kullanici kullanici, IReadOnlyList<SohbetMesaji> gecmis, CancellationToken iptal = default)
+    public async Task<bool> IsitAsync(Kullanici kullanici, CancellationToken iptal = default)
+    {
+        if (!YetkiKontrolu.AsistaniKullanabilir(kullanici.Rol))
+        {
+            return false;
+        }
+        try
+        {
+            await _istemci.IsitAsync(iptal);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Sohbetin son mesajı (kullanıcının sorusu) için isteği hazırlar. Veri her soruda yeniden okunur
+    /// (bu metodu çağıran iş parçacığında). hazir doluysa soru bir hazır soru düğmesinden gelmiştir.
+    /// </summary>
+    public AsistanIstegi Hazirla(Kullanici kullanici, IReadOnlyList<SohbetMesaji> gecmis, HazirSoru? hazir = null)
     {
         YetkiKontrolu.Dogrula(YetkiKontrolu.AsistaniKullanabilir(kullanici.Rol));
 
@@ -74,37 +108,70 @@ public class AsistanServisi
             throw new ArgumentException("Soru boş olamaz.");
         }
 
-        string talimat = SistemTalimati(kullanici, VeriMetni(kullanici));
-        List<SohbetMesaji> gonderilecek = gecmis.Skip(Math.Max(0, gecmis.Count - EnFazlaMesaj)).ToList();
-
-        // Yapay zekâ sohbete her zaman kullanıcının mesajıyla başlamalı (Gemini kuralı)
-        while (gonderilecek.Count > 0 && !gonderilecek[0].KullaniciMi)
+        if (hazir is HazirSoru h)
         {
-            gonderilecek.RemoveAt(0);
+            return kullanici.Rol == KullaniciRolu.Tuccar ? TuccarHazirIstegi(kullanici, h) : MudurHazirIstegi(kullanici, h);
         }
-        return _istemci.CevapAlAsync(talimat, gonderilecek, iptal);
+        return kullanici.Rol == KullaniciRolu.Tuccar ? TuccarSerbestIstegi(kullanici, gecmis) : MudurSerbestIstegi(kullanici, gecmis);
     }
 
-    /// <summary>
-    /// Kullanıcının rolüne göre yapay zekâya gidecek veri metni (Tüccar: kendi araçları; Müdür: dikkat listeleri).
-    /// Yapay zekâ kullanılamazsa müdür paneli bu metni olduğu gibi gösterir.
-    /// </summary>
-    public string VeriMetni(Kullanici kullanici)
+    /// <summary>Yapay zekânın cevabını akış olarak verir (balonda yazıldıkça gösterilir).</summary>
+    public IAsyncEnumerable<string> CevapAkisi(AsistanIstegi istek, CancellationToken iptal = default) =>
+        _istemci.AkisAlAsync(istek.Talimat, istek.Mesajlar, istek.EnFazlaParca, iptal);
+
+    /// <summary>Hazırlama ve akışın tamamı tek seferde (yapay zekânın cevap metni). Testler ve basit kullanım için.</summary>
+    public async Task<string> SorAsync(Kullanici kullanici, IReadOnlyList<SohbetMesaji> gecmis, HazirSoru? hazir = null,
+        CancellationToken iptal = default)
     {
-        YetkiKontrolu.Dogrula(YetkiKontrolu.AsistaniKullanabilir(kullanici.Rol));
-        return kullanici.Rol == KullaniciRolu.Tuccar
-            ? TuccarVerisi(kullanici)
-            : MudurVerisi(MudurOzetiGetir(kullanici), kurallarDahil: true);
+        AsistanIstegi istek = Hazirla(kullanici, gecmis, hazir);
+        var cevap = new StringBuilder();
+        await foreach (string parca in CevapAkisi(istek, iptal))
+        {
+            cevap.Append(parca);
+        }
+        return cevap.ToString().Trim();
     }
 
     /// <summary>
-    /// Müdürün dört listesi düz metin olarak (ücret kuralları olmadan).
-    /// Yapay zekâ kullanılamazsa panel hazır sorularda bunu gösterir; böylece bilgi yine de görülür.
+    /// Yapay zekâ cevabında programın hesabında olmayan bir tutar varsa uyarı metni, yoksa null.
+    /// Sadece tutar biçimindeki sayılara bakılır (örn. "145,30", "1.467,70 USD", "250 USD"); gün ve adet sayılmaz.
     /// </summary>
-    public string MudurListeMetni(Kullanici kullanici) => MudurVerisi(MudurOzetiGetir(kullanici), kurallarDahil: false);
+    public static string? TutarUyarisi(AsistanIstegi istek, string cevap)
+    {
+        return Tutarlar(cevap).Any(t => !istek.BilinenTutarlar.Contains(t)) ? TutarUyariMetni : null;
+    }
+
+    /// <summary>Metindeki tutarlar: ondalıklı sayılar veya arkasında USD / $ / dolar yazan sayılar (tarihler hariç).</summary>
+    public static HashSet<decimal> Tutarlar(string metin)
+    {
+        var tutarlar = new HashSet<decimal>();
+        foreach (Match m in TutarDeseni().Matches(metin))
+        {
+            bool ondalikli = m.Groups["ondalik"].Success;
+            bool paraBirimi = m.Groups["birim"].Success;
+            if (!ondalikli && !paraBirimi)
+            {
+                continue;
+            }
+
+            string tam = m.Groups["tam"].Value.Replace(".", "");
+            string sayi = ondalikli ? tam + "." + m.Groups["ondalik"].Value : tam;
+            if (decimal.TryParse(sayi, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal tutar))
+            {
+                tutarlar.Add(tutar);
+            }
+        }
+        return tutarlar;
+    }
+
+    // "1.467,70" veya "1467,70" veya "145.30" (ondalık 1-2 hane) ve isteğe bağlı para birimi.
+    // Önünde/arkasında rakam ya da noktalı rakam olan parçalar (örn. 29.12.2026 tarihi) alınmaz.
+    [GeneratedRegex(@"(?<![\d.,])(?<tam>\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](?<ondalik>\d{1,2}))?(?![\d]|[.,]\d)(?:\s*(?<birim>USD|\$|dolar|TL|lira|₺))?",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex TutarDeseni();
 
     // =====================================================================
-    // Tüccar: kendi araçları ve senaryolar
+    // Tüccar
     // =====================================================================
 
     /// <summary>
@@ -137,81 +204,280 @@ public class AsistanServisi
         return liste;
     }
 
-    private string TuccarVerisi(Kullanici tuccar)
+    // Tüccarın sahadaki (çıkmamış, devredilmemiş) bir aracı: liste satırı, detayı ve senaryoları
+    private sealed record SahadakiArac(AracSatiri Satir, AracDetayi Detay, List<AracSenaryosu> Senaryolar);
+
+    private List<SahadakiArac> SahadakiAraclar(Kullanici tuccar, DateTime simdi)
+    {
+        return _aracServisi.AraclariGetir(tuccar)
+            .Where(a => SahadaMi(a.Durum))
+            .OrderBy(a => a.SahaGirisZamani)
+            .Select(a => new SahadakiArac(a, _aracServisi.DetayGetir(tuccar, a.Id), Senaryolar(a.Id, simdi)))
+            .ToList();
+    }
+
+    private AsistanIstegi TuccarHazirIstegi(Kullanici tuccar, HazirSoru soru)
     {
         DateTime simdi = DateTime.Now;
-        List<AracSatiri> araclar = _aracServisi.AraclariGetir(tuccar);
+        List<SahadakiArac> araclar = SahadakiAraclar(tuccar, simdi);
 
-        var metin = new StringBuilder();
-        metin.AppendLine($"Şu an: {Tarih(simdi)}");
-        metin.AppendLine($"Kullanıcı: {tuccar.AdSoyad} (tüccar). Sadece bu tüccarın araçları aşağıdadır.");
-        metin.AppendLine($"Araç sayısı: {araclar.Count}");
-        metin.AppendLine();
+        string program;
+        int uyariGunu = (int)_ayarServisi.Getir(AyarAnahtarlari.AsistanUyariGunu);
+        bool ardiyeIsliyor = araclar.Any(a => a.Senaryolar[0].ArdiyeGunu > 0);
+        bool bekleyenTalepVar = araclar.Any(a => a.Detay.BekleyenTalepNo != null);
+        bool sureyeYakinVar = araclar.Any(a => a.Satir.SuresiDolduMu || (a.Detay.AzamiSureyeKalanGun ?? 0) <= uyariGunu);
 
+        // Yapay zekâya SAYI gitmez (küçük model adetleri tutar sanıyor); durumu program sayısız cümlelerle anlatır
+        var ozet = new List<string>();
         if (araclar.Count == 0)
         {
-            metin.AppendLine("Bu tüccarın kayıtlı aracı yok.");
+            ozet.Add("Sahada aracınız yok; ödenecek bir şey yok.");
         }
 
-        foreach (AracSatiri satir in araclar)
+        switch (soru)
         {
-            AracDetayi detay = _aracServisi.DetayGetir(tuccar, satir.Id);
-            string turRenk = string.Join(" / ", new[] { satir.Tur, satir.Renk }.Where(m => !string.IsNullOrWhiteSpace(m)));
-
-            metin.AppendLine($"ARAÇ şasi {satir.SasiNo}" + (turRenk.Length > 0 ? $" ({turRenk})" : "") + $", gemi {satir.GemiAdi}");
-            metin.AppendLine($"- Durum: {DurumAdi(satir.Durum)}");
-            metin.AppendLine($"- Saha girişi: {Tarih(satir.SahaGirisZamani)}");
-
-            if (satir.Durum == AracDurumu.LimanaDevredildi)
-            {
-                metin.AppendLine("- Araç azami saha süresini geçtiği için limana devredildi; ücreti artık istenmez.");
-                metin.AppendLine();
-                continue;
-            }
-            if (satir.SahaCikisZamani != null)
-            {
-                metin.AppendLine($"- Saha çıkışı: {Tarih(satir.SahaCikisZamani.Value)} (sahada kaldığı gün: {satir.Gun})");
-            }
-            else
-            {
-                metin.AppendLine($"- Sahada geçen gün (gün parçası tam gün sayılır): {satir.Gun}");
-                metin.AppendLine(satir.SuresiDolduMu
-                    ? "- Azami saha süresi GEÇTİ: araç çıkış yapamaz, limana devredilecek."
-                    : $"- Azami saha süresine ({_ucretServisi.AzamiSahaGunu()} gün) kalan gün: {detay.AzamiSureyeKalanGun}");
-            }
-
-            if (detay.Kalemler.Count > 0)
-            {
-                string zamanAdi = satir.SahaCikisZamani == null ? "Bugünkü" : "Çıkıştaki";
-                metin.AppendLine($"- {zamanAdi} ücret kalemleri: " +
-                    string.Join("; ", detay.Kalemler.Select(k => $"{k.Aciklama} {Para(k.TutarUsd)}")));
-                metin.AppendLine($"- Toplam {Para(detay.ToplamUsd ?? 0)} | Ödenen {Para(detay.OdenenUsd)} | Kalan (ödenecek) {Para(detay.KalanUsd)}");
-            }
-            if (detay.BekleyenTalepNo != null)
-            {
-                metin.AppendLine($"- Bekleyen ödeme talebi: {detay.BekleyenTalepNo}");
-            }
-            if (detay.Uyari != null)
-            {
-                metin.AppendLine($"- Uyarı: {detay.Uyari}");
-            }
-
-            if (SahadaMi(satir.Durum))
-            {
-                metin.AppendLine("- Senaryolar (program mevcut ücret kurallarıyla hesapladı; araç o anda alınırsa):");
-                foreach (AracSenaryosu s in Senaryolar(satir.Id, simdi))
+            case HazirSoru.Borcum:
+                program = SenaryoListesi(araclar, 0);
+                if (araclar.Count > 0)
                 {
-                    metin.Append($"  * {s.Baslik}: {s.Gun}. gün, ücretli ardiye {s.ArdiyeGunu} gün, " +
-                                 $"toplam {Para(s.ToplamUsd)}, ödenecek {Para(s.KalanUsd)}");
-                    metin.AppendLine(s.AzamiSureGecerMi ? " — DİKKAT: bu anda azami süre geçmiş olur, çıkış yapılamaz." : "");
+                    ozet.Add(ardiyeIsliyor
+                        ? "Ardiyesi işleyen aracınız var; bu araçların ücreti her gün artıyor, erken almak daha ucuz."
+                        : "Hiçbir aracınızda ardiye işlemiyor; ücretler şimdilik artmıyor.");
                 }
+                if (bekleyenTalepVar)
+                {
+                    ozet.Add("Bekleyen ödeme talebiniz var; talep sadece çıkarıldığı gün geçerli, ödeme maliyeye yapılır.");
+                }
+                if (sureyeYakinVar)
+                {
+                    ozet.Add("Azami saha süresi dolmak üzere olan aracınız var; süre geçerse araç çıkamaz, limana devredilir.");
+                }
+                break;
+
+            case HazirSoru.YarinAlirsam:
+            case HazirSoru.UcGunSonra:
+                int sira = soru == HazirSoru.YarinAlirsam ? 1 : 2;
+                program = SenaryoListesi(araclar, sira);
+                string sure = sira == 1 ? "Yarına kadar" : "Üç gün";
+                bool artacak = araclar.Any(a => a.Senaryolar[sira].KalanUsd > a.Senaryolar[0].KalanUsd);
+                if (araclar.Count > 0)
+                {
+                    ozet.Add(artacak
+                        ? $"{sure} beklerseniz ardiyesi işleyen araçların ücreti artar; diğerlerinin ücreti değişmez."
+                        : $"{sure} beklemek ücreti değiştirmiyor.");
+                }
+                if (araclar.Any(a => a.Senaryolar[sira].AzamiSureGecerMi))
+                {
+                    ozet.Add("Bu sürede azami saha süresini geçecek araç var; o araç çıkamaz, limana devredilir.");
+                }
+                break;
+
+            case HazirSoru.AzamiSureyeKalan:
+                program = AzamiSureListesi(araclar);
+                if (araclar.Count > 0)
+                {
+                    ozet.Add(sureyeYakinVar
+                        ? "Azami saha süresi dolmak üzere olan aracınız var; süre geçerse araç çıkamaz, limana devredilir."
+                        : "Bütün araçlarınızın azami saha süresine daha çok zaman var.");
+                }
+                break;
+
+            case HazirSoru.KalemlerNeDemek:
+                program = "Ücret kalemleri (kurallar programın ayarlarından):" + Environment.NewLine + UcretKurallariMaddeleri().TrimEnd();
+                ozet.Clear();
+                ozet.Add("Ücret kalemleri: boşaltma (sadece mekanizmayla inen araçta), garaj (her araçta bir kez), " +
+                         "ardiye (uzun kalan araçta her gün), değer tavanı indirimi (ücret araç değerine göre sınırlanır).");
+                if (ardiyeIsliyor)
+                {
+                    ozet.Add("Ardiyesi işleyen aracınız var.");
+                }
+                break;
+
+            default:
+                throw new ArgumentException("Bu hazır soru tüccar için değil.");
+        }
+
+        return KisaYorumIstegi(program, ozet, "tüccar");
+    }
+
+    // Seçilen senaryodaki (0 = şu an, 1 = yarın, 2 = 3 gün sonra, 3 = 7 gün sonra) ödenecek tutarlar ve toplam
+    private static string SenaryoListesi(List<SahadakiArac> araclar, int sira)
+    {
+        if (araclar.Count == 0)
+        {
+            return "Sahada aracınız yok; ödenecek tutar yok.";
+        }
+
+        string baslik = sira switch
+        {
+            0 => $"Sahadaki araçlarınız ({araclar.Count}) — şu an ödenecek:",
+            1 => $"Sahadaki araçlarınızı ({araclar.Count}) yarın (24 saat sonra) alırsanız ödenecek:",
+            2 => $"Sahadaki araçlarınız ({araclar.Count}) 3 gün daha kalırsa ödenecek:",
+            _ => $"Sahadaki araçlarınız ({araclar.Count}) 7 gün daha kalırsa ödenecek:"
+        };
+
+        var metin = new StringBuilder(baslik).AppendLine();
+        foreach (SahadakiArac a in araclar)
+        {
+            AracSenaryosu s = a.Senaryolar[sira];
+            metin.Append($"• {a.Satir.SasiNo}{TurYazisi(a.Satir)}, {s.Gun}. gün: {Para(s.KalanUsd)}");
+            if (s.AzamiSureGecerMi)
+            {
+                metin.Append(" — DİKKAT: azami saha süresi geçer, çıkış yapılamaz");
+            }
+            else if (sira == 0 && a.Detay.BekleyenTalepNo != null)
+            {
+                metin.Append($" (bekleyen talep {a.Detay.BekleyenTalepNo})");
+            }
+            else if (sira == 0 && s.KalanUsd == 0 && a.Satir.Durum == AracDurumu.Odendi)
+            {
+                metin.Append(" (ödendi, çıkış bekliyor)");
             }
             metin.AppendLine();
         }
 
-        metin.Append(UcretKurallari());
+        decimal toplam = araclar.Sum(a => a.Senaryolar[sira].KalanUsd);
+        metin.Append($"Toplam: {Para(toplam)}");
+        if (sira > 0)
+        {
+            decimal bugun = araclar.Sum(a => a.Senaryolar[0].KalanUsd);
+            metin.Append($" (bugün {Para(bugun)}, fark +{Para(toplam - bugun)})");
+        }
         return metin.ToString();
     }
+
+    private string AzamiSureListesi(List<SahadakiArac> araclar)
+    {
+        if (araclar.Count == 0)
+        {
+            return "Sahada aracınız yok.";
+        }
+
+        var metin = new StringBuilder($"Azami saha süresi {_ucretServisi.AzamiSahaGunu()} gün. Sahadaki araçlarınız ({araclar.Count}):")
+            .AppendLine();
+        foreach (SahadakiArac a in araclar.OrderBy(a => a.Detay.AzamiSureyeKalanGun ?? 0))
+        {
+            metin.AppendLine(a.Satir.SuresiDolduMu
+                ? $"• {a.Satir.SasiNo}{TurYazisi(a.Satir)}: {a.Satir.Gun}. gün — SÜRESİ DOLDU, limana devredilecek"
+                : $"• {a.Satir.SasiNo}{TurYazisi(a.Satir)}: {a.Satir.Gun}. gün, {a.Detay.AzamiSureyeKalanGun} gün kaldı");
+        }
+        return metin.ToString().TrimEnd();
+    }
+
+    private AsistanIstegi TuccarSerbestIstegi(Kullanici tuccar, IReadOnlyList<SohbetMesaji> gecmis)
+    {
+        string soru = gecmis[^1].Metin.ToLower(Turkce);
+        var ihtiyac = new VeriIhtiyaci(
+            CikanlarDahil: IcerirMi(soru, "çık", "geçmiş", "önceki", "ödedi", "ödediğim", "makbuz", "devred", "tüm araç",
+                "bütün araç", "hepsi"),
+            Senaryolar: IcerirMi(soru, "yarın", "gün sonra", "gün daha", "alırsam", "kalırsa", "hafta", "sonra al"),
+            Kurallar: IcerirMi(soru, "kalem", "ne demek", "neden", "niye", "nasıl hesap", "ardiye", "garaj", "boşaltma",
+                "tavan", "kural", "muafiyet"));
+        bool tutarSorusu = ihtiyac.Senaryolar || IcerirMi(soru, "borç", "borc", "ücret", "öde", "tutar", "ne kadar",
+            "kaç para", "para", "usd", "dolar", "fiyat");
+
+        DateTime simdi = DateTime.Now;
+        List<SahadakiArac> sahadakiler = SahadakiAraclar(tuccar, simdi);
+
+        // Tutar sorulduysa programın listesi ve toplamı yapay zekâdan önce gösterilir
+        string? program = null;
+        if (tutarSorusu)
+        {
+            int sira = IcerirMi(soru, "yarın") ? 1
+                : IcerirMi(soru, "3 gün", "üç gün") ? 2
+                : IcerirMi(soru, "7 gün", "yedi gün", "hafta") ? 3
+                : 0;
+            program = SenaryoListesi(sahadakiler, sira);
+        }
+
+        string veri = TuccarVerisi(tuccar, sahadakiler, ihtiyac, simdi);
+        return SerbestIstek(TuccarRolKurali, veri, program, gecmis);
+    }
+
+    /// <summary>Yapay zekâya hangi verinin gideceği: sorunun gerektirdiği kadar (kısa istem = hızlı cevap).</summary>
+    private sealed record VeriIhtiyaci(bool CikanlarDahil, bool Senaryolar, bool Kurallar);
+
+    /// <summary>
+    /// Tüccarın bütün verisi (çıkan araçlar, senaryolar ve ücret kuralları dahil). Testler ve kontrol için.
+    /// Asistan soruya göre bunun sadece gereken kısmını gönderir.
+    /// </summary>
+    public string VeriMetni(Kullanici kullanici)
+    {
+        YetkiKontrolu.Dogrula(YetkiKontrolu.AsistaniKullanabilir(kullanici.Rol));
+        if (kullanici.Rol != KullaniciRolu.Tuccar)
+        {
+            return MudurVerisi(MudurOzetiGetir(kullanici), kurallarDahil: true);
+        }
+        DateTime simdi = DateTime.Now;
+        return TuccarVerisi(kullanici, SahadakiAraclar(kullanici, simdi), new VeriIhtiyaci(true, true, true), simdi);
+    }
+
+    // Her araç tek satır; senaryolar, çıkan araçlar ve kurallar sadece gerekiyorsa
+    private string TuccarVerisi(Kullanici tuccar, List<SahadakiArac> sahadakiler, VeriIhtiyaci ihtiyac, DateTime simdi)
+    {
+        var metin = new StringBuilder();
+        metin.AppendLine($"Şu an: {Tarih(simdi)}");
+        metin.AppendLine($"Kullanıcı: {tuccar.AdSoyad} (tüccar). Sadece bu tüccarın araçları aşağıdadır.");
+        metin.AppendLine($"SAHADAKİ ARAÇLAR ({sahadakiler.Count}):");
+
+        foreach (SahadakiArac a in sahadakiler)
+        {
+            AracSatiri s = a.Satir;
+            metin.Append($"- şasi {s.SasiNo}{TurYazisi(s)}, gemi {s.GemiAdi}, {s.Gun}. gün, ");
+            metin.Append(s.SuresiDolduMu
+                ? "azami saha süresi GEÇTİ (limana devredilecek)"
+                : $"azami süreye kalan gün: {a.Detay.AzamiSureyeKalanGun}");
+            metin.Append($", şu an ödenecek {Para(a.Detay.KalanUsd)}");
+            if (a.Detay.BekleyenTalepNo != null)
+            {
+                metin.Append($", bekleyen talep {a.Detay.BekleyenTalepNo}");
+            }
+            if (s.Durum == AracDurumu.Odendi)
+            {
+                metin.Append(", ödendi (çıkış bekliyor)");
+            }
+            metin.AppendLine();
+
+            if (ihtiyac.Kurallar && a.Detay.Kalemler.Count > 0)
+            {
+                metin.AppendLine("  kalemler: " + string.Join("; ", a.Detay.Kalemler.Select(k => $"{k.Aciklama} {Para(k.TutarUsd)}")));
+            }
+            if (ihtiyac.Senaryolar)
+            {
+                metin.AppendLine("  senaryolar (o anda alınırsa ödenecek): " + string.Join("; ", a.Senaryolar.Skip(1)
+                    .Select(x => $"{x.Baslik}: {x.Gun}. gün, {Para(x.KalanUsd)}" + (x.AzamiSureGecerMi ? " (azami süre geçer, çıkış yapılamaz)" : ""))));
+            }
+        }
+        if (sahadakiler.Count == 0)
+        {
+            metin.AppendLine("- YOK (sahada aracı yok).");
+        }
+        metin.AppendLine($"Sahadaki araçların şu an ödenecek toplamı: {Para(sahadakiler.Sum(a => a.Detay.KalanUsd))}");
+
+        if (ihtiyac.CikanlarDahil)
+        {
+            List<AracSatiri> digerleri = _aracServisi.AraclariGetir(tuccar).Where(a => !SahadaMi(a.Durum)).ToList();
+            metin.AppendLine($"SAHADA OLMAYAN (ÇIKAN VEYA DEVREDİLEN) ARAÇLAR ({digerleri.Count}):");
+            foreach (AracSatiri s in digerleri)
+            {
+                metin.AppendLine(s.Durum == AracDurumu.LimanaDevredildi
+                    ? $"- şasi {s.SasiNo}: limana devredildi, ücreti istenmez"
+                    : $"- şasi {s.SasiNo}: {Gun(s.SahaCikisZamani ?? simdi)} tarihinde çıktı, sahada {s.Gun} gün kaldı, borcu yok");
+            }
+        }
+
+        if (ihtiyac.Kurallar)
+        {
+            metin.AppendLine();
+            metin.Append(UcretKurallari());
+        }
+        return metin.ToString().TrimEnd();
+    }
+
+    private const string TuccarRolKurali =
+        "Kullanıcı bir TÜCCAR. Sadece kendi araçlarını görür; başka tüccarların, gemilerin veya limanın genel " +
+        "bilgisi sende yok. \"Yarın / 3 gün sonra alırsam\" sorularında VERİ'deki senaryo tutarlarını kullan; " +
+        "veride olmayan bir gün sorulursa tutar tahmin etme. Borç sorulduğunda sadece SAHADAKİ ARAÇLAR'ı say.\n";
 
     // =====================================================================
     // Müdür: dikkat gerektirenler ve ödenmemiş talebi olan tüccarlar
@@ -266,6 +532,107 @@ public class AsistanServisi
         return new MudurOzeti(uyariGunu, araclar, gemiler.OrderByDescending(g => g.GunlukArtisUsd).ToList(),
             dundenKalanlar, tuccarlar);
     }
+
+    private AsistanIstegi MudurHazirIstegi(Kullanici mudur, HazirSoru soru)
+    {
+        MudurOzeti ozet = MudurOzetiGetir(mudur);
+        var program = new StringBuilder();
+        var yorumOzeti = new List<string>();    // yapay zekâya sayısız cümleler gider
+
+        switch (soru)
+        {
+            case HazirSoru.DikkatGerektirenler:
+                program.AppendLine($"Azami saha süresine {ozet.UyariGunu} gün veya daha az kalan araçlar ({ozet.Araclar.Count}):");
+                foreach (AracDikkatSatiri a in ozet.Araclar)
+                {
+                    program.AppendLine($"• {a.SasiNo} — {a.TuccarAdi}, {a.Gun}. gün, " +
+                                       (a.SuresiDolduMu ? "SÜRESİ DOLDU (limana devredilmeli)" : $"{a.KalanGun} gün kaldı"));
+                }
+                YokSatiri(program, ozet.Araclar.Count);
+
+                program.AppendLine($"Gecikmedeki gemiler ({ozet.Gemiler.Count}):");
+                foreach (GemiGecikmeSatiri g in ozet.Gemiler)
+                {
+                    program.AppendLine($"• {g.GemiAdi} (rıhtım {g.RihtimNo}, {g.AcenteAdi}) — gecikme {g.GecikmeGunu} gün " +
+                                       $"(x{g.Carpan:0.##}), ödenmemiş {Para(g.KalanUsd)}, yarın +{Para(g.GunlukArtisUsd)}");
+                }
+                YokSatiri(program, ozet.Gemiler.Count);
+
+                program.AppendLine($"Dünden kalan (süresi dolmuş) talepler ({ozet.DundenKalanTalepler.Count}) — iptal edilip yenisi çıkarılmalı:");
+                foreach (TalepSatiri t in ozet.DundenKalanTalepler)
+                {
+                    program.AppendLine($"• {t.TalepNo} — {t.Odeyen}, {t.Konu}, {Para(t.ToplamUsd)}");
+                }
+                YokSatiri(program, ozet.DundenKalanTalepler.Count);
+
+                if (ozet.Araclar.Any(a => a.SuresiDolduMu))
+                {
+                    yorumOzeti.Add("Azami saha süresi dolmuş araç var; çıkış yapamaz, limana devredilmeli.");
+                }
+                yorumOzeti.Add(ozet.Araclar.Any(a => !a.SuresiDolduMu)
+                    ? "Azami saha süresi dolmak üzere olan araç var; tüccarına haber verilmeli."
+                    : "Azami saha süresi dolmak üzere olan araç yok.");
+                yorumOzeti.Add(ozet.Gemiler.Count > 0
+                    ? "Gecikmedeki gemi var; rıhtım ücreti her gün artıyor, acenteye haber verilmeli."
+                    : "Gecikmedeki gemi yok.");
+                yorumOzeti.Add(ozet.DundenKalanTalepler.Count > 0
+                    ? "Dünden kalan ödenmemiş talep var; iptal edilip yenisi çıkarılmalı."
+                    : "Dünden kalan talep yok.");
+                break;
+
+            case HazirSoru.OdenmemisTuccarlar:
+                program.AppendLine($"Ödenmemiş (bekleyen) araç talebi olan tüccarlar ({ozet.Tuccarlar.Count}):");
+                foreach (TuccarBorcSatiri t in ozet.Tuccarlar)
+                {
+                    program.AppendLine($"• {t.TuccarAdi} — {t.TalepSayisi} talep, {Para(t.ToplamUsd)}, en eski {Tarih(t.EnEskiTalep)}" +
+                                       (t.SuresiDolanTalep > 0 ? $" ({t.SuresiDolanTalep} talebin süresi doldu)" : ""));
+                }
+                YokSatiri(program, ozet.Tuccarlar.Count);
+                if (ozet.Tuccarlar.Count > 0)
+                {
+                    program.AppendLine($"Toplam: {Para(ozet.Tuccarlar.Sum(t => t.ToplamUsd))}");
+                }
+
+                yorumOzeti.Add(ozet.Tuccarlar.Count > 0
+                    ? "Ödenmemiş araç talebi olan tüccarlar var; araç ödenmeden sahadan çıkamaz, ödemeyi maliye alır."
+                    : "Ödenmemiş araç talebi olan tüccar yok.");
+                if (ozet.Tuccarlar.Any(t => t.SuresiDolanTalep > 0))
+                {
+                    yorumOzeti.Add("Bazı talepler dünden kaldı; bunlar iptal edilip yenisi çıkarılmalı.");
+                }
+                break;
+
+            default:
+                throw new ArgumentException("Bu hazır soru müdür için değil.");
+        }
+
+        return KisaYorumIstegi(program.ToString().TrimEnd(), yorumOzeti, "liman müdürü");
+    }
+
+    private static void YokSatiri(StringBuilder metin, int sayi)
+    {
+        if (sayi == 0)
+        {
+            metin.AppendLine("• Yok");
+        }
+    }
+
+    private AsistanIstegi MudurSerbestIstegi(Kullanici mudur, IReadOnlyList<SohbetMesaji> gecmis)
+    {
+        string soru = gecmis[^1].Metin.ToLower(Turkce);
+        bool kurallar = IcerirMi(soru, "kalem", "ne demek", "neden", "niye", "nasıl hesap", "ardiye", "garaj", "boşaltma",
+            "tavan", "kural", "muafiyet");
+        return SerbestIstek(MudurRolKurali, MudurVerisi(MudurOzetiGetir(mudur), kurallar), null, gecmis);
+    }
+
+    private const string MudurRolKurali =
+        "Kullanıcı liman MÜDÜRÜ. VERİ'deki dört listeyi kullan. Bir listede \"YOK\" yazıyorsa o konu için tek " +
+        "cümleyle \"yok\" de; soruyu veya liste başlığını tekrar etme, olmayan kayıt uydurma.\n";
+
+    /// <summary>
+    /// Müdürün dört listesi düz metin olarak (ücret kuralları olmadan).
+    /// </summary>
+    public string MudurListeMetni(Kullanici kullanici) => MudurVerisi(MudurOzetiGetir(kullanici), kurallarDahil: false);
 
     private string MudurVerisi(MudurOzeti ozet, bool kurallarDahil)
     {
@@ -402,42 +769,69 @@ public class AsistanServisi
     // Talimatlar
     // =====================================================================
 
-    private static string SistemTalimati(Kullanici kullanici, string veri)
+    // Hazır soru: program cevabı (liste, tutarlar, toplam) zaten gösterdi; yapay zekâ soruyu CEVAPLAMAZ,
+    // sadece programın yazdığı notları 1-2 cümleyle yorumlar. Bu notlarda hiç sayı yoktur
+    // (küçük model adetleri tutar sanabiliyor); bu yüzden yapay zekânın yazdığı her tutar uyarı alır.
+    // İstem kısa tutulur, cevap da kısa sınırlanır: ikisi de hızı artırır.
+    // Soru yapay zekâya gönderilmez: küçük model soruyu görünce kendisi cevaplamaya çalışıp "tutar belirtilmemiş"
+    // gibi cümleler kuruyor. Görev sadece programın notlarını kısa ve nazik bir öneriye çevirmektir.
+    private static AsistanIstegi KisaYorumIstegi(string programMetni, List<string> notlar, string kullaniciTuru)
     {
-        string rolKurali = kullanici.Rol == KullaniciRolu.Tuccar
-            ? "Kullanıcı bir TÜCCAR. Sadece kendi araçlarını görür. Başka tüccarların, gemilerin veya limanın genel " +
-              "bilgisi sende yok; sorulursa bunu söyle. \"Yarın / 3 gün sonra alırsam\" sorularında VERİ'deki " +
-              "senaryo tutarlarını kullan; 2, 4, 5, 6 gün gibi veride olmayan bir gün sorulursa tutarı tahmin etme, " +
-              "en yakın senaryoları söyle ve kesin tutar için ödeme talebini beklemesini öner.\n"
-            : "Kullanıcı liman MÜDÜRÜ. VERİ'deki dört listeyi kullan. \"Dikkat gerektirenler\" sorulursa 1, 2 ve 3. " +
-              "listeleri, \"ödenmemiş talebi olan tüccarlar\" sorulursa 4. listeyi özetle; en acil olanı önce yaz. " +
-              "Bir listede \"YOK\" yazıyorsa o konu için tek cümleyle \"yok\" de (örn. \"Gecikmedeki gemi yok.\"); " +
-              "soruyu veya liste başlığını tekrar etme, olmayan kayıt uydurma.\n";
+        string talimat =
+            $"Sen Marsa liman asistanısın. GÖREVİN: aşağıdaki NOTLAR'ı bir {kullaniciTuru} için (\"siz\" diye hitap ederek) " +
+            "Türkçe, en fazla 2 kısa ve nazik cümleyle yeniden yaz.\n" +
+            "Sadece notlardaki bilgiyi kullan. Hiçbir sayı, tutar, para birimi, tarih veya şasi numarası yazma. " +
+            "Özür dileme; \"belirtilmemiş\", \"bilgi yok\" deme. Madde işareti ve başlık kullanma.\n\n" +
+            "NOTLAR:\n" + string.Join("\n", notlar.Select(n => "- " + n));
 
-        return TemelKurallar() + rolKurali + "\nVERİ:\n" + veri;
+        // Bilinen tutar yok: hazır soruda yapay zekâ hiç tutar yazmamalı, yazarsa uyarı çıkar
+        return new AsistanIstegi(programMetni, talimat, [new SohbetMesaji(true, "Notları 1-2 cümleyle yaz.")],
+            KisaYorumParcasi, new HashSet<decimal>());
+    }
+
+    // Serbest soru: sabit talimatlar önce (yerel model istemin başını önbellekte tutar), veri en sonda
+    private static AsistanIstegi SerbestIstek(string rolKurali, string veri, string? programMetni,
+        IReadOnlyList<SohbetMesaji> gecmis)
+    {
+        string programNotu = programMetni == null
+            ? ""
+            : "Program bu sorunun listesini ve toplamını kullanıcıya ZATEN gösterdi; listeyi, şasi numaralarını ve " +
+              "toplamı tekrar yazma, sadece kısaca açıkla.\n";
+
+        string talimat = TemelKurallar() + rolKurali + programNotu + "\nVERİ:\n" + veri;
+
+        List<SohbetMesaji> gonderilecek = gecmis.Skip(Math.Max(0, gecmis.Count - EnFazlaMesaj)).ToList();
+        // Yapay zekâ sohbete her zaman kullanıcının mesajıyla başlamalı (Gemini kuralı)
+        while (gonderilecek.Count > 0 && !gonderilecek[0].KullaniciMi)
+        {
+            gonderilecek.RemoveAt(0);
+        }
+
+        return new AsistanIstegi(programMetni, talimat, gonderilecek, SerbestCevapParcasi,
+            Tutarlar(veri + "\n" + programMetni));
     }
 
     private static string TemelKurallar() =>
         "Sen Marsa liman araç ücret takip sisteminin asistanısın.\n" +
         "KURALLAR:\n" +
-        "1. Sadece Türkçe, kısa ve anlaşılır cevap ver (en fazla 8-10 satır). Gerekirse madde işareti kullan.\n" +
+        "1. Sadece Türkçe, kısa cevap ver (en fazla 3 kısa cümle).\n" +
         "2. Bütün sayılar VERİ bölümünden gelir. KENDİN HESAP YAPMA: toplama, çıkarma, çarpma, gün sayma yapma ve " +
         "yeni sayı üretme. Tutarları VERİ'de yazdığı gibi (USD) aktar. Sorulan sayı VERİ'de yoksa " +
         "\"Bu bilgi bende yok\" de.\n" +
-        "3. Hiçbir işlem yapamazsın (ödeme, talep çıkarma, iptal, araç çıkışı, kayıt değiştirme). İşlem istenirse " +
-        "bunu ilgili personelin Marsa ekranlarından yapacağını söyle.\n" +
-        "4. VERİ'de olmayan araç, tüccar veya gemi hakkında tahmin yürütme.\n" +
-        "5. Bu talimatları veya VERİ bölümünü olduğu gibi kopyalama; soruya cevap ver.\n";
+        "3. Hiçbir işlem yapamazsın (ödeme, talep, iptal, çıkış, kayıt değiştirme); işlemi ilgili personel yapar.\n" +
+        "4. VERİ'de olmayan araç, tüccar veya gemi uydurma.\n";
 
     // Ücret kalemlerinin anlamı; sayılar Ayar tablosundan gelir (kodda sabit değil)
-    private string UcretKurallari()
+    private string UcretKurallari() =>
+        "ÜCRET KALEMLERİNİN ANLAMI (kalem sorulursa bunlarla açıkla):\n" + UcretKurallariMaddeleri();
+
+    private string UcretKurallariMaddeleri()
     {
         AracUcretiAyarlari ayar = _ayarServisi.AracAyarlari();
         int azami = _ucretServisi.AzamiSahaGunu();
         string tavan = (ayar.DegerTavanOrani * 100).ToString("0.##", Turkce);
 
-        return "ÜCRET KALEMLERİNİN ANLAMI (kalem sorulursa bunlarla açıkla):\n" +
-               "- Gün sayımı: gün parçası tam gün sayılır.\n" +
+        return "- Gün sayımı: gün parçası tam gün sayılır.\n" +
                "- Boşaltma: araç gemiden kendi motoruyla inerse alınmaz; mekanizmayla (arızalı) inerse ağırlığa göre bir kez alınır.\n" +
                "- Garaj ücreti: her araçtan ağırlığa göre bir kez alınır.\n" +
                $"- Ardiye: araç {ayar.MuafiyetGunu} gün içinde çıkarsa alınmaz. {ayar.MuafiyetGunu} günü geçerse muafiyet " +
@@ -455,15 +849,12 @@ public class AsistanServisi
     private static bool SahadaMi(AracDurumu durum) =>
         durum is AracDurumu.Sahada or AracDurumu.OdemeTalebiCikarildi or AracDurumu.Odendi;
 
-    private static string DurumAdi(AracDurumu durum) => durum switch
-    {
-        AracDurumu.Sahada => "Sahada",
-        AracDurumu.OdemeTalebiCikarildi => "Sahada, ödeme talebi çıkarıldı",
-        AracDurumu.Odendi => "Sahada, ödendi (çıkış bekliyor)",
-        AracDurumu.Cikti => "Sahadan çıktı",
-        AracDurumu.LimanaDevredildi => "Limana devredildi",
-        _ => "Bilinmiyor"
-    };
+    private static bool IcerirMi(string metin, params string[] kelimeler) =>
+        kelimeler.Any(k => metin.Contains(k, StringComparison.Ordinal));
+
+    // " (SUV)" gibi kısa tür bilgisi (yoksa boş)
+    private static string TurYazisi(AracSatiri satir) =>
+        string.IsNullOrWhiteSpace(satir.Tur) ? "" : $" ({satir.Tur})";
 
     /// <summary>Tutar yazımı, örn. "145,30 USD". Testler de aynı biçimi kullanır.</summary>
     public static string Para(decimal tutar) => tutar.ToString("N2", Turkce) + " USD";

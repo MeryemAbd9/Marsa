@@ -16,9 +16,23 @@ public interface IYapayZekaIstemcisi
     string Ad { get; }
 
     /// <summary>
-    /// Sistem talimatı ve sohbet geçmişiyle (son mesaj kullanıcının sorusu) cevap ister.
+    /// Sistem talimatı ve sohbet geçmişiyle (son mesaj kullanıcının sorusu) cevabın tamamını ister.
     /// Servise ulaşılamazsa veya cevap okunamazsa anlaşılır Türkçe mesajla YapayZekaHatasi fırlatır.
     /// </summary>
     Task<string> CevapAlAsync(string sistemTalimati, IReadOnlyList<SohbetMesaji> mesajlar,
         CancellationToken iptal = default);
+
+    /// <summary>
+    /// Cevabı akış olarak ister: model yazdıkça küçük parçalar gelir (balonda yazıldıkça gösterilir).
+    /// enFazlaParca: cevabın en fazla uzunluğu (model parçası / token); kısa cevap daha hızlı biter.
+    /// Hatalarda YapayZekaHatasi fırlatır.
+    /// </summary>
+    IAsyncEnumerable<string> AkisAlAsync(string sistemTalimati, IReadOnlyList<SohbetMesaji> mesajlar,
+        int enFazlaParca, CancellationToken iptal = default);
+
+    /// <summary>
+    /// Isınma: yerel modeli önceden belleğe yükler ve bir süre bellekte tutar (ilk soru beklemesin).
+    /// Uzak servislerde (Gemini) yapılacak bir şey yoktur.
+    /// </summary>
+    Task IsitAsync(CancellationToken iptal = default);
 }

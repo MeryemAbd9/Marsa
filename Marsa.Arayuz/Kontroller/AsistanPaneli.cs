@@ -20,12 +20,18 @@ public class AsistanPaneli : YuvarlakPanel
         Asistan = 2,
         Hata = 3,
         Bekliyor = 4,
-        ProgramListesi = 5
+        ProgramListesi = 5,
+        Uyari = 6
     }
 
-    private sealed record Balon(string Metin, BalonTuru Tur);
+    // Akışta yazı geldikçe metni değişir (Bekliyor → Asistan)
+    private sealed class Balon(string metin, BalonTuru tur)
+    {
+        public string Metin { get; set; } = metin;
+        public BalonTuru Tur { get; set; } = tur;
+    }
 
-    private sealed record HazirSoru(string Etiket, string Soru);
+    private sealed record HazirDugme(string Etiket, string Soru, HazirSoru Tur);
 
     private const TextFormatFlags YaziBicimi = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix
                                              | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding;
@@ -48,7 +54,7 @@ public class AsistanPaneli : YuvarlakPanel
     private readonly Label _lblBaslik = new();
     private readonly Label _lblServis = new();
     private readonly Label _lblKapat = new();
-    private readonly List<(YuvarlakButon Dugme, HazirSoru Soru)> _hazirDugmeler = [];
+    private readonly List<(YuvarlakButon Dugme, HazirDugme Soru)> _hazirDugmeler = [];
     private readonly KaydirmaAlani _kaydirma = new();
     private readonly TextBox _txtSoru = new() { MaxLength = 500 };
     private readonly GirisCercevesi _soruCercevesi;
@@ -139,23 +145,23 @@ public class AsistanPaneli : YuvarlakPanel
 
     private void HazirSorulariKur()
     {
-        HazirSoru[] sorular = _mudurMu
+        // Hazır sorularda liste ve tutarlar programdan gelir; yapay zekâ altına kısa yorum yazar
+        HazirDugme[] sorular = _mudurMu
             ?
             [
-                new("Dikkat gerektirenler", "Dikkat gerektirenleri özetle: azami saha süresine yaklaşan veya süresi dolan " +
-                                            "araçlar, gecikmedeki gemiler ve günlük artışları, dünden kalan talepler."),
-                new("Ödenmemiş talebi olan tüccarlar", "Ödenmemiş (bekleyen) araç talebi olan tüccarları özetle.")
+                new("Dikkat gerektirenler", "Dikkat gerektirenler neler?", HazirSoru.DikkatGerektirenler),
+                new("Ödenmemiş talebi olan tüccarlar", "Ödenmemiş talebi olan tüccarlar kimler?", HazirSoru.OdenmemisTuccarlar)
             ]
             :
             [
-                new("Borcum ne kadar?", "Araçlarımın şu anki borcu ne kadar?"),
-                new("Yarın alırsam?", "Araçlarımı yarın alırsam ne kadar öderim?"),
-                new("3 gün daha kalırsa?", "Araçlarım 3 gün daha kalırsa ne kadar öderim?"),
-                new("180 güne kaç gün kaldı?", "Araçlarımın azami saha süresine kaç gün kaldı?"),
-                new("Kalemler ne demek?", "Ücret kalemleri ne demek?")
+                new("Borcum ne kadar?", "Araçlarımın şu anki borcu ne kadar?", HazirSoru.Borcum),
+                new("Yarın alırsam?", "Araçlarımı yarın alırsam ne kadar öderim?", HazirSoru.YarinAlirsam),
+                new("3 gün daha kalırsa?", "Araçlarım 3 gün daha kalırsa ne kadar öderim?", HazirSoru.UcGunSonra),
+                new("180 güne kaç gün kaldı?", "Araçlarımın azami saha süresine kaç gün kaldı?", HazirSoru.AzamiSureyeKalan),
+                new("Kalemler ne demek?", "Ücret kalemleri ne demek?", HazirSoru.KalemlerNeDemek)
             ];
 
-        foreach (HazirSoru soru in sorular)
+        foreach (HazirDugme soru in sorular)
         {
             var dugme = new YuvarlakButon
             {
@@ -166,7 +172,7 @@ public class AsistanPaneli : YuvarlakPanel
                 Renk2 = Tema.FareUzeri,
                 KoseYaricapi = S(13)
             };
-            dugme.Click += (s, e) => Gonder(soru.Soru, programListesiYedek: _mudurMu);
+            dugme.Click += (s, e) => Gonder(soru.Soru, soru.Tur);
             _hazirDugmeler.Add((dugme, soru));
             Controls.Add(dugme);
         }
@@ -313,7 +319,7 @@ public class AsistanPaneli : YuvarlakPanel
         {
             bool kullaniciMi = balon.Tur == BalonTuru.Kullanici;
             string metin = balon.Tur == BalonTuru.Bekliyor ? "Yazıyor" + new string('.', _noktaSayisi) : balon.Metin;
-            Font font = balon.Tur == BalonTuru.ProgramListesi ? _kucukFont : _yaziFontu;
+            Font font = balon.Tur == BalonTuru.Uyari ? _kucukFont : _yaziFontu;
 
             Size olcu = TextRenderer.MeasureText(metin, font, new Size(enFazla - 2 * icBosluk, int.MaxValue), YaziBicimi);
             if (balon.Tur == BalonTuru.Bekliyor)
@@ -355,7 +361,8 @@ public class AsistanPaneli : YuvarlakPanel
         BalonTuru.Kullanici => (Tema.SeciliZemin, Color.FromArgb(110, Tema.Vurgu), Tema.YaziAna),
         BalonTuru.Hata => (Color.FromArgb(70, Tema.Hata), Tema.Hata, Tema.YaziAna),
         BalonTuru.Bekliyor => (Tema.PanelZemini, Tema.Kenarlik, Tema.YaziSoluk),
-        BalonTuru.ProgramListesi => (Tema.PanelZemini, Tema.KartTuruncuVurgu, Tema.YaziMenu),
+        BalonTuru.ProgramListesi => (Tema.IcZemin, Color.FromArgb(150, Tema.Vurgu), Tema.YaziAna),
+        BalonTuru.Uyari => (Color.FromArgb(40, Tema.KartTuruncuVurgu), Tema.KartTuruncuVurgu, Tema.YaziAna),
         _ => (Tema.PanelZemini, Tema.Kenarlik, Tema.YaziAna)
     };
 
@@ -373,10 +380,12 @@ public class AsistanPaneli : YuvarlakPanel
 
     // ---------- Soru gönderme ----------
 
-    /// <param name="programListesiYedek">
-    /// Müdürün hazır sorularında true: yapay zekâ kullanılamazsa programın hesapladığı liste yine de gösterilir.
-    /// </param>
-    private async void Gonder(string soru, bool programListesiYedek = false)
+    /// <summary>
+    /// Soruyu gönderir. Önce programın hesapladığı liste ve toplam (varsa) hemen gösterilir; yapay zekânın
+    /// cevabı altına akış olarak, yazıldıkça gelir. Yapay zekâ kullanılamasa bile programın listesi ekranda kalır.
+    /// </summary>
+    /// <param name="hazir">Soru bir hazır soru düğmesinden geldiyse onun türü.</param>
+    private async void Gonder(string soru, HazirSoru? hazir = null)
     {
         soru = soru.Trim();
         if (_bekliyor || soru.Length == 0)
@@ -386,22 +395,62 @@ public class AsistanPaneli : YuvarlakPanel
 
         _gecmis.Add(new SohbetMesaji(true, soru));
         _balonlar.Add(new Balon(soru, BalonTuru.Kullanici));
-        var bekliyorBalonu = new Balon(string.Empty, BalonTuru.Bekliyor);
-        _balonlar.Add(bekliyorBalonu);
+
+        AsistanIstegi istek;
+        try
+        {
+            // Veri bu iş parçacığında okunur (veritabanı bağlantısı tek); sadece yapay zekâ beklenir
+            istek = _servis.Hazirla(_kullanici, _gecmis, hazir);
+        }
+        catch (Exception ex)
+        {
+            _gecmis.RemoveAt(_gecmis.Count - 1);
+            BalonEkle("Cevap hazırlanamadı: " + ex.Message, BalonTuru.Hata);
+            return;
+        }
+
+        if (istek.ProgramMetni != null)
+        {
+            _balonlar.Add(new Balon(istek.ProgramMetni, BalonTuru.ProgramListesi));
+        }
+        var cevapBalonu = new Balon(string.Empty, BalonTuru.Bekliyor);
+        _balonlar.Add(cevapBalonu);
         BeklemeyeGec(true);
         EnAltaKaydir();
 
+        var hamCevap = new System.Text.StringBuilder();
         try
         {
-            string cevap = await _servis.SorAsync(_kullanici, _gecmis, _iptal.Token);
+            await foreach (string parca in _servis.CevapAkisi(istek, _iptal.Token))
+            {
+                if (IsDisposed)
+                {
+                    return;
+                }
+                hamCevap.Append(parca);
+                string temiz = YapayZekaMetni.Temizle(hamCevap.ToString());
+                if (temiz.Length > 0)
+                {
+                    // İlk yazı gelince "Yazıyor..." balonu cevap balonuna döner; sonra yazıldıkça büyür
+                    cevapBalonu.Tur = BalonTuru.Asistan;
+                    cevapBalonu.Metin = temiz;
+                    EnAltaKaydir();
+                }
+            }
             if (IsDisposed)
             {
                 return;
             }
-            cevap = YapayZekaMetni.Temizle(cevap);
+
+            string cevap = YapayZekaMetni.Temizle(hamCevap.ToString());
             _gecmis.Add(new SohbetMesaji(false, cevap));
-            _balonlar.Remove(bekliyorBalonu);
-            BalonEkle(cevap, BalonTuru.Asistan);
+
+            // Yapay zekâ programın hesabında olmayan bir tutar yazdıysa uyarı
+            string? uyari = AsistanServisi.TutarUyarisi(istek, cevap);
+            if (uyari != null)
+            {
+                BalonEkle(uyari, BalonTuru.Uyari);
+            }
         }
         catch (OperationCanceledException) when (_iptal.IsCancellationRequested)
         {
@@ -415,13 +464,13 @@ public class AsistanPaneli : YuvarlakPanel
             }
             // Cevapsız kalan soru geçmişten çıkarılır (geçmiş soru-cevap sırasını korusun)
             _gecmis.RemoveAt(_gecmis.Count - 1);
-            _balonlar.Remove(bekliyorBalonu);
-            BalonEkle(ex is YapayZekaHatasi ? ex.Message : "Cevap alınamadı: " + ex.Message, BalonTuru.Hata);
-
-            if (programListesiYedek)
+            if (cevapBalonu.Tur == BalonTuru.Bekliyor)
             {
-                ProgramListesiniGoster();
+                _balonlar.Remove(cevapBalonu);
             }
+            string mesaj = ex is YapayZekaHatasi ? ex.Message : "Cevap alınamadı: " + ex.Message;
+            BalonEkle(istek.ProgramMetni != null ? "Yapay zekâ yorumu alınamadı (yukarıdaki liste programındır). " + mesaj : mesaj,
+                BalonTuru.Hata);
         }
         finally
         {
@@ -429,20 +478,6 @@ public class AsistanPaneli : YuvarlakPanel
             {
                 BeklemeyeGec(false);
             }
-        }
-    }
-
-    // Yapay zekâ yokken bile müdür hazır sorunun cevabını görebilsin: programın listesi düz metin olarak
-    private void ProgramListesiniGoster()
-    {
-        try
-        {
-            BalonEkle("Programın hesapladığı liste (yapay zekâsız):" + Environment.NewLine + Environment.NewLine +
-                      _servis.MudurListeMetni(_kullanici), BalonTuru.ProgramListesi);
-        }
-        catch (Exception ex)
-        {
-            BalonEkle("Liste okunamadı: " + ex.Message, BalonTuru.Hata);
         }
     }
 

@@ -535,6 +535,12 @@ public class AnaForm : Form
         AsistaniYerlestir();
         _asistanDugmesi.BringToFront();
         Resize += (s, e) => AsistaniYerlestir();
+
+        // Isınma: yerel model arka planda belleğe yüklenir (ilk soru beklemesin). Sonucu beklenmez,
+        // program donmaz; yapay zekâ yoksa sessizce geçilir (hata soru sorulunca gösterilir).
+        AsistanServisi asistan = _servisler.AsistanServisi;
+        Kullanici kullanici = _kullanici;
+        _ = Task.Run(() => asistan.IsitAsync(kullanici));
     }
 
     private void AsistaniAcKapat(bool ac)

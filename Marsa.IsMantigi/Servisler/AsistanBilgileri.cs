@@ -1,4 +1,35 @@
+using Marsa.IsMantigi.YapayZeka;
+
 namespace Marsa.IsMantigi.Servisler;
+
+/// <summary>Asistan panelindeki hazır soru düğmeleri.</summary>
+public enum HazirSoru
+{
+    // Tüccar
+    Borcum = 1,
+    YarinAlirsam = 2,
+    UcGunSonra = 3,
+    AzamiSureyeKalan = 4,
+    KalemlerNeDemek = 5,
+
+    // Müdür
+    DikkatGerektirenler = 6,
+    OdenmemisTuccarlar = 7
+}
+
+/// <summary>
+/// Asistana gidecek bir sorunun hazırlığı.
+/// ProgramMetni: programın hesapladığı liste ve toplam; balonda yapay zekâdan ÖNCE gösterilir (yoksa null).
+/// Talimat ve Mesajlar: yapay zekâya gidenler (sadece sorunun gerektirdiği veri).
+/// EnFazlaParca: yapay zekâ cevabının en fazla uzunluğu (kısa cevap = hızlı cevap).
+/// BilinenTutarlar: programın verdiği tutarlar; yapay zekâ bunların dışında tutar yazarsa uyarı gösterilir.
+/// </summary>
+public record AsistanIstegi(
+    string? ProgramMetni,
+    string Talimat,
+    IReadOnlyList<SohbetMesaji> Mesajlar,
+    int EnFazlaParca,
+    IReadOnlySet<decimal> BilinenTutarlar);
 
 /// <summary>
 /// Tüccarın sahadaki bir aracı için "şu kadar gün sonra alırsam" hesabı. Tutarları program hesaplar.

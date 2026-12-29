@@ -183,6 +183,130 @@ public class YapayZekaIstemcisiTestleri
         Assert.Throws<YapayZekaHatasi>(() => OllamaIstemcisi.CevabiCoz(json));
     }
 
+    private static async Task<string> AkisiTopla(IAsyncEnumerable<string> akis)
+    {
+        var metin = new StringBuilder();
+        await foreach (string parca in akis)
+        {
+            metin.Append(parca);
+        }
+        return metin.ToString();
+    }
+
+    [Fact]
+    public async Task Ollama_AkisParcalariBirlesir_KisaCevapVeBellekteTutmaGider()
+    {
+        string satirlar =
+            """{"message":{"role":"assistant","content":"Ardiye "},"done":false}""" + "\n" +
+            """{"message":{"role":"assistant","content":"işliyor."},"done":false}""" + "\n" +
+            """{"message":{"role":"assistant","content":""},"done":true}""" + "\n";
+        var isleyici = new SahteIsleyici(Cevap(HttpStatusCode.OK, satirlar));
+        var istemci = new OllamaIstemcisi(isleyici: isleyici);
+
+        string cevap = await AkisiTopla(istemci.AkisAlAsync("Talimat", Mesajlar, 90));
+
+        Assert.Equal("Ardiye işliyor.", cevap);
+        Assert.Equal("http://localhost:11434/api/chat", isleyici.Istek!.RequestUri!.ToString());
+        Assert.Contains("\"stream\":true", isleyici.Govde);
+        Assert.Contains("\"keep_alive\":\"30m\"", isleyici.Govde);
+        Assert.Contains("\"num_predict\":90", isleyici.Govde);
+    }
+
+    [Fact]
+    public async Task Ollama_AkistaHataSatiriAnlasilirMesajVerir()
+    {
+        var isleyici = new SahteIsleyici(Cevap(HttpStatusCode.OK, """{"error":"model yüklenemedi"}""" + "\n"));
+        var istemci = new OllamaIstemcisi(isleyici: isleyici);
+
+        var hata = await Assert.ThrowsAsync<YapayZekaHatasi>(() => AkisiTopla(istemci.AkisAlAsync("Talimat", Mesajlar, 90)));
+
+        Assert.Contains("model yüklenemedi", hata.Message);
+    }
+
+    [Fact]
+    public async Task Ollama_AkisBosCevapHataVerir()
+    {
+        var istemci = new OllamaIstemcisi(isleyici: new SahteIsleyici(Cevap(HttpStatusCode.OK,
+            """{"message":{"content":""},"done":true}""" + "\n")));
+
+        await Assert.ThrowsAsync<YapayZekaHatasi>(() => AkisiTopla(istemci.AkisAlAsync("Talimat", Mesajlar, 90)));
+    }
+
+    [Fact]
+    public async Task Ollama_AkistaKapaliysaAnlasilirMesaj()
+    {
+        var istemci = new OllamaIstemcisi(isleyici: new SahteIsleyici(BaglantiYok()));
+
+        var hata = await Assert.ThrowsAsync<YapayZekaHatasi>(() => AkisiTopla(istemci.AkisAlAsync("Talimat", Mesajlar, 90)));
+
+        Assert.Contains("Ollama", hata.Message);
+    }
+
+    [Fact]
+    public async Task Ollama_IsinmaModeliBellegeYukler()
+    {
+        var isleyici = new SahteIsleyici(Cevap(HttpStatusCode.OK, """{"done":true}"""));
+        var istemci = new OllamaIstemcisi(isleyici: isleyici);
+
+        await istemci.IsitAsync();
+
+        Assert.Equal("http://localhost:11434/api/generate", isleyici.Istek!.RequestUri!.ToString());
+        Assert.Equal("{\"model\":\"qwen2.5:3b\",\"keep_alive\":\"30m\"}", isleyici.Govde);
+    }
+
+    [Fact]
+    public async Task Ollama_TamCevaptaDaModelBellekteTutulur()
+    {
+        var isleyici = new SahteIsleyici(Cevap(HttpStatusCode.OK, """{"message":{"content":"Tamam"}}"""));
+        var istemci = new OllamaIstemcisi(isleyici: isleyici);
+
+        await istemci.CevapAlAsync("Talimat", Mesajlar);
+
+        Assert.Contains("\"keep_alive\":\"30m\"", isleyici.Govde);
+        Assert.DoesNotContain("num_predict", isleyici.Govde);
+    }
+
+    [Fact]
+    public async Task Gemini_AkisSseSatirlariBirlesir()
+    {
+        string sse =
+            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Ardiye \"}]}}]}\r\n\r\n" +
+            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"düşünce\",\"thought\":true},{\"text\":\"işliyor.\"}]}}]}\r\n\r\n" +
+            "data: {\"usageMetadata\":{\"totalTokenCount\":12}}\r\n\r\n";
+        var isleyici = new SahteIsleyici(Cevap(HttpStatusCode.OK, sse));
+        var istemci = new GeminiIstemcisi(TestAnahtari, isleyici: isleyici);
+
+        string cevap = await AkisiTopla(istemci.AkisAlAsync("Talimat", Mesajlar, 90));
+
+        Assert.Equal("Ardiye işliyor.", cevap);
+        Assert.EndsWith($"models/{GeminiIstemcisi.VarsayilanModel}:streamGenerateContent", isleyici.Istek!.RequestUri!.AbsolutePath);
+        Assert.Equal("?alt=sse", isleyici.Istek.RequestUri.Query);
+        Assert.DoesNotContain(TestAnahtari, isleyici.Istek.RequestUri.ToString());
+        Assert.Equal(TestAnahtari, isleyici.Istek.Headers.GetValues("x-goog-api-key").Single());
+    }
+
+    [Fact]
+    public async Task Gemini_AkistaHataKoduTurkceMesajVeAnahtarGizli()
+    {
+        string json = "{\"error\":{\"code\":400,\"message\":\"Bad request for " + TestAnahtari + "\"}}";
+        var istemci = new GeminiIstemcisi(TestAnahtari, isleyici: new SahteIsleyici(Cevap(HttpStatusCode.BadRequest, json)));
+
+        var hata = await Assert.ThrowsAsync<YapayZekaHatasi>(() => AkisiTopla(istemci.AkisAlAsync("Talimat", Mesajlar, 90)));
+
+        Assert.DoesNotContain(TestAnahtari, hata.Message);
+    }
+
+    [Fact]
+    public async Task Gemini_IsinmaAgaCikmaz()
+    {
+        var isleyici = new SahteIsleyici(BaglantiYok());
+        var istemci = new GeminiIstemcisi(TestAnahtari, isleyici: isleyici);
+
+        await istemci.IsitAsync();
+
+        Assert.Null(isleyici.Istek);
+    }
+
     // ---------- Seçici ----------
 
     [Theory]

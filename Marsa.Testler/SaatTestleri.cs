@@ -29,6 +29,7 @@ public class SaatliOrtam
     public readonly SahteRepository<Kullanici> Kullanicilar = new();
     public readonly SahteRepository<Rihtim> Rihtimlar = new();
 
+    public readonly AyarServisi AyarServisi;
     public readonly UcretServisi UcretServisi;
     public readonly OdemeTalebiServisi TalepServisi;
     public readonly MakbuzServisi MakbuzServisi;
@@ -60,6 +61,7 @@ public class SaatliOrtam
         ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.MuzaafCarpani, Deger = 2 });
         ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.TripleCarpani, Deger = 3 });
         ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.TripleGunEsigi, Deger = 5 });
+        ayarlar.Ekle(new Ayar { Anahtar = AyarAnahtarlari.AsistanUyariGunu, Deger = 15 });
 
         var tarifeler = new SahteRepository<Tarife>();
         foreach (Tarife tarife in AracUcretiTestleri.OrnekTarifeler())
@@ -67,8 +69,8 @@ public class SaatliOrtam
             tarifeler.Ekle(tarife);
         }
 
-        var ayarServisi = new AyarServisi(ayarlar);
-        UcretServisi = new UcretServisi(Araclar, Gemiler, tarifeler, ayarServisi, saat);
+        AyarServisi = new AyarServisi(ayarlar);
+        UcretServisi = new UcretServisi(Araclar, Gemiler, tarifeler, AyarServisi, saat);
         TalepServisi = new OdemeTalebiServisi(Talepler, Araclar, Gemiler, UcretServisi, saat);
         MakbuzServisi = new MakbuzServisi(Makbuzlar, Talepler, Araclar, UcretServisi, saat);
         AracServisi = new AracServisi(Araclar, Gemiler, Tuccarlar, UcretServisi, TalepServisi, saat);
