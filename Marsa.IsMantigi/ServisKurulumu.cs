@@ -86,7 +86,7 @@ public class ServisKurulumu
 
         // Yapay zekâ: MARSA_YZ_ANAHTARI varsa Google Gemini, yoksa bu bilgisayardaki Ollama
         AsistanServisi = new AsistanServisi(YapayZekaSecici.Olustur(), AracServisi, OdemeTalebiServisi, UcretServisi,
-            GemiServisi, TahsilatServisi, RaporServisi, AyarServisi);
+            GemiServisi, TahsilatServisi, RaporServisi, AyarServisi, saat);
     }
 
     /// <summary>

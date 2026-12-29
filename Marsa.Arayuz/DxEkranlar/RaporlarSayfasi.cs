@@ -338,8 +338,8 @@ public class RaporlarSayfasi : Panel
         Dene(() => MakbuzYazdirma.Onizle(_servisler.TahsilatServisi.MakbuzBelgesiGetir(_kullanici, makbuzId)));
     }
 
-    // Ekrandaki rapor için yapay zekâdan kısa değerlendirme ister (sadece Müdür).
-    // Sayıları program hesaplar (AsistanServisi); beklerken ekran donmaz, düğme "Yorumlanıyor…" olur.
+    // Ekrandaki rapor için programın özeti ve yapay zekânın kısa yorumu (sadece Müdür).
+    // Sayıları program hesaplar (AsistanServisi), yapay zekâya sayı gitmez; beklerken ekran donmaz, düğme "Yorumlanıyor…" olur.
     private async void RaporuYorumla()
     {
         if (_yorumBekliyor)
@@ -360,7 +360,7 @@ public class RaporlarSayfasi : Panel
 
         try
         {
-            string yorum = await _servisler.AsistanServisi.RaporuYorumlaAsync(_kullanici, rapor.Baslangic, rapor.Bitis);
+            RaporYorumu yorum = await _servisler.AsistanServisi.RaporuYorumlaAsync(_kullanici, rapor.Baslangic, rapor.Bitis);
             if (IsDisposed)
             {
                 return;

@@ -1,8 +1,11 @@
+using Marsa.IsMantigi.Servisler;
+
 namespace Marsa.Arayuz.Kontroller;
 
 /// <summary>
 /// Raporlar ekranındaki "YZ ile yorumla" sonucunu gösteren koyu temalı pencere.
-/// Altta hangi yapay zekânın yazdığı ve sayıların programdan geldiği belirtilir.
+/// Önce programın hesapladığı özet, altında yapay zekânın kısa yorumu, yapay zekâ tutar yazdıysa en altta uyarı.
+/// Altta hangi yapay zekânın yazdığı belirtilir.
 /// </summary>
 public class YzYorumPenceresi : Form
 {
@@ -10,10 +13,23 @@ public class YzYorumPenceresi : Form
                                              | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding;
 
     private readonly Font _yaziFontu = new("Segoe UI", 10.5f);
+    private readonly Font _baslikFontu = new("Segoe UI Semibold", 10f);
+    private readonly Font _kucukFont = new("Segoe UI", 9f);
 
-    public YzYorumPenceresi(string altBaslik, string yorum, string istemciAdi)
+    public YzYorumPenceresi(string altBaslik, RaporYorumu sonuc, string istemciAdi)
     {
-        string metin = YapayZekaMetni.Temizle(yorum);
+        // Sırayla çizilecek parçalar: (yazı, font, renk)
+        var parcalar = new List<(string Metin, Font Font, Color Renk)>
+        {
+            ("Programın hesabı", _baslikFontu, Tema.Vurgu),
+            (sonuc.ProgramOzeti, _yaziFontu, Tema.YaziAna),
+            ("Yapay zekâ yorumu", _baslikFontu, Tema.Vurgu),
+            (string.IsNullOrWhiteSpace(sonuc.Yorum) ? "(yorum yok)" : YapayZekaMetni.Temizle(sonuc.Yorum), _yaziFontu, Tema.YaziAna)
+        };
+        if (sonuc.Uyari != null)
+        {
+            parcalar.Add((sonuc.Uyari, _kucukFont, Tema.KartTuruncuVurgu));
+        }
 
         Text = "Marsa — YZ değerlendirmesi";
         FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -23,7 +39,7 @@ public class YzYorumPenceresi : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleMode = AutoScaleMode.None;
         BackColor = Tema.Zemin;
-        ClientSize = new Size(S(600), S(460));
+        ClientSize = new Size(S(600), S(520));
         KeyPreview = true;
         KeyDown += (s, e) =>
         {
@@ -42,7 +58,7 @@ public class YzYorumPenceresi : Form
         Controls.Add(Etiket(altBaslik, new Font("Segoe UI", 9.5f), Tema.YaziSoluk,
             new Rectangle(bosluk + S(40), S(42), genislik - S(40), S(20))));
 
-        // Yorum metni: kart içinde, uzunsa kendi içinde dikey kayar
+        // Özet + yorum: kart içinde, uzunsa kendi içinde dikey kayar
         int kartY = S(76);
         int altY = ClientSize.Height - S(64);
         var kart = new YuvarlakPanel
@@ -57,15 +73,35 @@ public class YzYorumPenceresi : Form
 
         var kaydirma = new KaydirmaAlani { Dock = DockStyle.Fill, BackColor = Tema.PanelZemini };
         kaydirma.Icerik.BackColor = Tema.PanelZemini;
-        kaydirma.YukseklikHesabi = g =>
-            TextRenderer.MeasureText(metin, _yaziFontu, new Size(Math.Max(1, g), int.MaxValue), YaziBicimi).Height + S(4);
+        int parcaArasi = S(8);
+        int Yukseklik(string metin, Font font, int genislik) =>
+            TextRenderer.MeasureText(metin, font, new Size(Math.Max(1, genislik), int.MaxValue), YaziBicimi).Height;
+
+        kaydirma.YukseklikHesabi = g => parcalar.Sum(p => Yukseklik(p.Metin, p.Font, g) + parcaArasi) + S(4);
         kaydirma.Icerik.Paint += (s, e) =>
-            TextRenderer.DrawText(e.Graphics, metin, _yaziFontu, kaydirma.Icerik.ClientRectangle, Tema.YaziAna, YaziBicimi);
+        {
+            int genislik = kaydirma.Icerik.ClientSize.Width;
+            int y = 0;
+            for (int i = 0; i < parcalar.Count; i++)
+            {
+                var (metin, font, renk) = parcalar[i];
+                // "Yapay zekâ yorumu" başlığının üstünde ince ayırıcı çizgi
+                if (i == 2)
+                {
+                    using var kalem = new Pen(Tema.Kenarlik);
+                    e.Graphics.DrawLine(kalem, 0, y, genislik, y);
+                    y += parcaArasi;
+                }
+                int h = Yukseklik(metin, font, genislik);
+                TextRenderer.DrawText(e.Graphics, metin, font, new Rectangle(0, y, genislik, h), renk, YaziBicimi);
+                y += h + parcaArasi;
+            }
+        };
         kart.Controls.Add(kaydirma);
 
         // Altta not ve "Kapat"
         int kapatGenisligi = S(110);
-        var lblNot = Etiket($"Yapay zekâ: {istemciAdi}. Sayılar Marsa'nın hesabıdır; değerlendirmeyi yapay zekâ yazdı, kontrol edin.",
+        var lblNot = Etiket($"Yapay zekâ: {istemciAdi}. Sayıları Marsa hesapladı; yorumu yapay zekâ yazdı, kontrol edin.",
             new Font("Segoe UI", 8.5f), Tema.YaziSoluk,
             new Rectangle(bosluk, altY, genislik - kapatGenisligi - S(12), S(40)));
         lblNot.TextAlign = ContentAlignment.MiddleLeft;
@@ -104,6 +140,8 @@ public class YzYorumPenceresi : Form
         if (disposing)
         {
             _yaziFontu.Dispose();
+            _baslikFontu.Dispose();
+            _kucukFont.Dispose();
         }
         base.Dispose(disposing);
     }

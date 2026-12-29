@@ -18,6 +18,13 @@ public enum HazirSoru
 }
 
 /// <summary>
+/// Raporlar ekranındaki "YZ ile yorumla" sonucu.
+/// ProgramOzeti: programın hesapladığı sayılar (önce gösterilir). Yorum: yapay zekânın 1-2 cümlesi.
+/// Uyari: yapay zekâ bir tutar veya yüzde yazdıysa uyarı metni, yoksa null.
+/// </summary>
+public record RaporYorumu(string ProgramOzeti, string Yorum, string? Uyari);
+
+/// <summary>
 /// Asistana gidecek bir sorunun hazırlığı.
 /// ProgramMetni: programın hesapladığı liste ve toplam; balonda yapay zekâdan ÖNCE gösterilir (yoksa null).
 /// Talimat ve Mesajlar: yapay zekâya gidenler (sadece sorunun gerektirdiği veri).

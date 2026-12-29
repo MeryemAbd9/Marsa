@@ -57,7 +57,7 @@ public class AsistanTestleri
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _servis.RaporuYorumlaAsync(_ortam.Maliye, bugun, bugun));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _servis.RaporuYorumlaAsync(_ortam.TuccarA, bugun, bugun));
 
-        Assert.Equal("Sahte cevap", await _servis.RaporuYorumlaAsync(_ortam.Mudur, bugun, bugun));
+        Assert.Equal("Sahte cevap", (await _servis.RaporuYorumlaAsync(_ortam.Mudur, bugun, bugun)).Yorum);
     }
 
     [Fact]
@@ -550,19 +550,122 @@ public class AsistanTestleri
     // ---------- Rapor yorumu ----------
 
     [Fact]
-    public async Task Rapor_ProgramSayilariVeOncekiDonemGider()
+    public async Task Rapor_OzetiProgramHesaplar()
     {
         Makbuz makbuz = _ortam.Ode(_ortam.TalepCikar(_ortam.GunlukArac(15, SasiA1)));    // 145,3 USD bugün
         DateTime bugun = DateTime.Today;
 
-        await _servis.RaporuYorumlaAsync(_ortam.Mudur, bugun.AddDays(-6), bugun);
+        RaporYorumu sonuc = await _servis.RaporuYorumlaAsync(_ortam.Mudur, bugun.AddDays(-6), bugun);
 
-        Assert.Contains("(7 gün)", _yz.SonTalimat);
-        Assert.Contains("Toplam tahsilat: " + AsistanServisi.Para(makbuz.TutarUsd), _yz.SonTalimat);
-        Assert.Contains("Araç tahsilatı: " + AsistanServisi.Para(145.3m) + " (%100,0)", _yz.SonTalimat);
-        Assert.Contains("Makbuz sayısı: 1", _yz.SonTalimat);
-        Assert.Contains("Tahsilat olmayan gün sayısı: 6", _yz.SonTalimat);
-        Assert.Contains("Önceki dönem", _yz.SonTalimat);
-        Assert.Contains("yeni sayı üretme", _yz.SonTalimat);
+        string ozet = sonuc.ProgramOzeti;
+        Assert.Contains("(7 gün)", ozet);
+        Assert.Contains("Toplam tahsilat: " + AsistanServisi.Para(makbuz.TutarUsd) + " (1 makbuz)", ozet);
+        Assert.Contains("Gemi (rıhtım) payı: " + AsistanServisi.Para(0) + " (%0,0)", ozet);
+        Assert.Contains("Araç payı: " + AsistanServisi.Para(145.3m) + " (%100,0)", ozet);
+        Assert.Contains("Günlük ortalama: " + AsistanServisi.Para(20.76m), ozet);    // 145,3 / 7
+        Assert.Contains("Tahsilat olan gün: 1 / 7", ozet);
+        Assert.Contains($"En yüksek gün: {bugun:dd.MM.yyyy}, " + AsistanServisi.Para(145.3m), ozet);
+        Assert.Contains("fark +" + AsistanServisi.Para(145.3m), ozet);
+        Assert.Equal("Sahte cevap", sonuc.Yorum);
+        Assert.Null(sonuc.Uyari);
+    }
+
+    [Fact]
+    public void Rapor_YapayZekayaSayiGitmez_SadeceNotlar()
+    {
+        _ortam.Ode(_ortam.TalepCikar(_ortam.GunlukArac(15, SasiA1)));
+        DateTime bugun = DateTime.Today;
+
+        AsistanIstegi istek = _servis.RaporYorumIstegi(_ortam.Mudur, bugun.AddDays(-6), bugun);
+
+        // Notlarda hiç rakam yok (tutar, yüzde, tarih, gün sayısı); talimatta sadece "en fazla 2 cümle" var
+        string notlar = istek.Talimat[istek.Talimat.IndexOf("NOTLAR:", StringComparison.Ordinal)..];
+        Assert.DoesNotContain(notlar, char.IsDigit);
+        Assert.DoesNotContain("USD", istek.Talimat);
+        Assert.DoesNotContain("%", istek.Talimat);
+        Assert.Equal("Notları 1-2 cümleyle yaz.", Assert.Single(istek.Mesajlar).Metin);    // sabit mesaj, veri yok
+        Assert.Contains("Bu aralıkta sadece araç ücreti tahsil edilmiş.", istek.Talimat);
+        Assert.Contains("günlerin çoğunda tahsilat yok", istek.Talimat);
+        Assert.Contains("Önceki dönemde tahsilat yoktu.", istek.Talimat);
+        Assert.Equal(AsistanServisi.KisaYorumParcasi, istek.EnFazlaParca);
+        Assert.Empty(istek.BilinenTutarlar);
+    }
+
+    [Fact]
+    public void Rapor_TahsilatYoksaNotuBunuSoyler()
+    {
+        DateTime bugun = DateTime.Today;
+
+        AsistanIstegi istek = _servis.RaporYorumIstegi(_ortam.Mudur, bugun, bugun);
+
+        Assert.Contains("Bu aralıkta hiç tahsilat yapılmamış.", istek.Talimat);
+        Assert.Contains("En yüksek gün: tahsilat yok", istek.ProgramMetni);
+    }
+
+    [Theory]
+    [InlineData("Tahsilat %336,3 arttı.", true)]
+    [InlineData("Diğer günlerde araç tahsilatı 0,00 USD.", true)]
+    [InlineData("Tahsilat araç ücretlerinden geliyor; gemi tahsilatını takip etmenizi öneririz.", false)]
+    public async Task Rapor_YapayZekaSayiYazarsaUyariCikar(string cevap, bool uyariVar)
+    {
+        _yz.Cevap = cevap;
+        DateTime bugun = DateTime.Today;
+
+        RaporYorumu sonuc = await _servis.RaporuYorumlaAsync(_ortam.Mudur, bugun.AddDays(-6), bugun);
+
+        Assert.Equal(uyariVar, sonuc.Uyari == AsistanServisi.TutarUyariMetni);
+        Assert.Equal(uyariVar, sonuc.Uyari != null);
+    }
+
+    // ---------- Süresi dolmuş talep ----------
+
+    [Fact]
+    public void Talep_SuresiDolduysaSuresiDolmusYazar_NotIptalDer()
+    {
+        OdemeTalebi dunku = _ortam.TalepCikar(_ortam.GunlukArac(15, SasiA1));
+        dunku.DuzenlemeTarihi = DateTime.Now.AddDays(-1);
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum?"), HazirSoru.Borcum);
+
+        Assert.Contains($"(süresi dolmuş talep {dunku.TalepNo}, iptal edilip yenisi çıkarılmalı)", istek.ProgramMetni);
+        Assert.DoesNotContain("bekleyen talep", istek.ProgramMetni);
+        Assert.Contains("talebinizin süresi doldu", istek.Talimat);
+        Assert.Contains("iptal edilip yenisi çıkarılmalı", istek.Talimat);
+        Assert.DoesNotContain("geçerli bekleyen ödeme talebiniz var", istek.Talimat);
+
+        // Serbest soruda yapay zekâya giden veride de aynı
+        _servis.Hazirla(_ortam.TuccarA, Soru("Borcum ne kadar?"));
+        Assert.Contains($"süresi dolmuş talep {dunku.TalepNo}", _servis.VeriMetni(_ortam.TuccarA));
+        Assert.DoesNotContain($"bekleyen talep {dunku.TalepNo}", _servis.VeriMetni(_ortam.TuccarA));
+    }
+
+    [Fact]
+    public void Talep_BugunCikarildiysaBekleyenYazar()
+    {
+        OdemeTalebi talep = _ortam.TalepCikar(_ortam.GunlukArac(15, SasiA1));
+
+        AsistanIstegi istek = _servis.Hazirla(_ortam.TuccarA, Soru("Borcum?"), HazirSoru.Borcum);
+
+        Assert.Contains($"(bekleyen talep {talep.TalepNo})", istek.ProgramMetni);
+        Assert.Contains("geçerli bekleyen ödeme talebiniz var", istek.Talimat);
+        Assert.DoesNotContain("süresi doldu", istek.Talimat);
+    }
+
+    // ---------- Saat ----------
+
+    [Fact]
+    public void Saat_AsistanISaattenAlir()
+    {
+        _ortam.GunlukArac(15, SasiA1);
+        var saat = new SabitSaat(DateTime.Now.AddDays(5));
+        var servis = new AsistanServisi(_yz, _ortam.Servis, _ortam.TalepServisi, _ortam.UcretServisi, _ortam.GemiServisi,
+            _ortam.TahsilatServisi, new RaporServisi(_ortam.TahsilatServisi), _ortam.AyarServisi, saat);
+
+        Assert.Contains($"Şu an: {saat.Simdi:dd.MM.yyyy HH:mm}", servis.VeriMetni(_ortam.TuccarA));
+        Assert.Contains($"Şu an: {saat.Simdi:dd.MM.yyyy HH:mm}", servis.VeriMetni(_ortam.Mudur));
+
+        // Hazır soruda tutar, asistanın saatine göre (15 + 5 = 20. gün) hesaplanır
+        AsistanIstegi istek = servis.Hazirla(_ortam.TuccarA, Soru("Borcum?"), HazirSoru.Borcum);
+        Assert.Contains($"{SasiA1} (Otomobil), 20. gün", istek.ProgramMetni);
     }
 }

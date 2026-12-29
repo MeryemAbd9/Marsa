@@ -52,11 +52,13 @@ public partial class AsistanServisi
     private readonly TahsilatServisi _tahsilatServisi;
     private readonly RaporServisi _raporServisi;
     private readonly AyarServisi _ayarServisi;
+    private readonly ISaat _saat;
 
     public AsistanServisi(IYapayZekaIstemcisi istemci, AracServisi aracServisi, OdemeTalebiServisi odemeTalebiServisi,
         UcretServisi ucretServisi, GemiServisi gemiServisi, TahsilatServisi tahsilatServisi, RaporServisi raporServisi,
-        AyarServisi ayarServisi)
+        AyarServisi ayarServisi, ISaat? saat = null)
     {
+        _saat = saat ?? SistemSaati.Ornek;
         _istemci = istemci;
         _aracServisi = aracServisi;
         _odemeTalebiServisi = odemeTalebiServisi;
@@ -186,7 +188,7 @@ public partial class AsistanServisi
         {
             throw new InvalidOperationException("Senaryo sadece sahadaki araç için hesaplanır.");
         }
-        return Senaryolar(aracId, DateTime.Now);
+        return Senaryolar(aracId, _saat.Simdi);
     }
 
     private List<AracSenaryosu> Senaryolar(int aracId, DateTime simdi)
@@ -204,27 +206,51 @@ public partial class AsistanServisi
         return liste;
     }
 
-    // Tüccarın sahadaki (çıkmamış, devredilmemiş) bir aracı: liste satırı, detayı ve senaryoları
-    private sealed record SahadakiArac(AracSatiri Satir, AracDetayi Detay, List<AracSenaryosu> Senaryolar);
+    // Tüccarın sahadaki (çıkmamış, devredilmemiş) bir aracı: liste satırı, detayı ve senaryoları.
+    // TalepSuresiDoldu: bekleyen talebi dünden kalmış (Ücretler ekranında "Süresi doldu" görünen talep).
+    private sealed record SahadakiArac(AracSatiri Satir, AracDetayi Detay, List<AracSenaryosu> Senaryolar,
+        bool TalepSuresiDoldu)
+    {
+        /// <summary>Bugün geçerli (ödenebilir) bekleyen talebi var mı?</summary>
+        public bool GecerliTalebiVar => Detay.BekleyenTalepNo != null && !TalepSuresiDoldu;
+    }
 
     private List<SahadakiArac> SahadakiAraclar(Kullanici tuccar, DateTime simdi)
     {
+        // "Süresi doldu" bilgisi Ücretler ekranıyla aynı yerden (TahsilatServisi) gelir
+        HashSet<string> suresiDolanTalepler = _tahsilatServisi.TalepleriGetir(tuccar)
+            .Where(t => t.SuresiDolduMu)
+            .Select(t => t.TalepNo)
+            .ToHashSet();
+
         return _aracServisi.AraclariGetir(tuccar)
             .Where(a => SahadaMi(a.Durum))
             .OrderBy(a => a.SahaGirisZamani)
-            .Select(a => new SahadakiArac(a, _aracServisi.DetayGetir(tuccar, a.Id), Senaryolar(a.Id, simdi)))
+            .Select(a =>
+            {
+                AracDetayi detay = _aracServisi.DetayGetir(tuccar, a.Id);
+                bool suresiDoldu = detay.BekleyenTalepNo != null && suresiDolanTalepler.Contains(detay.BekleyenTalepNo);
+                return new SahadakiArac(a, detay, Senaryolar(a.Id, simdi), suresiDoldu);
+            })
             .ToList();
     }
 
+    // Program listesinde ve yapay zekâ verisinde talebin yazılışı
+    private static string TalepYazisi(SahadakiArac a) =>
+        a.TalepSuresiDoldu
+            ? $"süresi dolmuş talep {a.Detay.BekleyenTalepNo}, iptal edilip yenisi çıkarılmalı"
+            : $"bekleyen talep {a.Detay.BekleyenTalepNo}";
+
     private AsistanIstegi TuccarHazirIstegi(Kullanici tuccar, HazirSoru soru)
     {
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         List<SahadakiArac> araclar = SahadakiAraclar(tuccar, simdi);
 
         string program;
         int uyariGunu = (int)_ayarServisi.Getir(AyarAnahtarlari.AsistanUyariGunu);
         bool ardiyeIsliyor = araclar.Any(a => a.Senaryolar[0].ArdiyeGunu > 0);
-        bool bekleyenTalepVar = araclar.Any(a => a.Detay.BekleyenTalepNo != null);
+        bool bekleyenTalepVar = araclar.Any(a => a.GecerliTalebiVar);
+        bool suresiDolanTalepVar = araclar.Any(a => a.TalepSuresiDoldu);
         bool sureyeYakinVar = araclar.Any(a => a.Satir.SuresiDolduMu || (a.Detay.AzamiSureyeKalanGun ?? 0) <= uyariGunu);
 
         // Yapay zekâya SAYI gitmez (küçük model adetleri tutar sanıyor); durumu program sayısız cümlelerle anlatır
@@ -246,7 +272,12 @@ public partial class AsistanServisi
                 }
                 if (bekleyenTalepVar)
                 {
-                    ozet.Add("Bekleyen ödeme talebiniz var; talep sadece çıkarıldığı gün geçerli, ödeme maliyeye yapılır.");
+                    ozet.Add("Bugün geçerli bekleyen ödeme talebiniz var; talep sadece çıkarıldığı gün geçerli, ödeme maliyeye yapılır.");
+                }
+                if (suresiDolanTalepVar)
+                {
+                    ozet.Add("Ödeme talebinizin süresi doldu (talep sadece çıkarıldığı gün geçerli); " +
+                             "talep iptal edilip yenisi çıkarılmalı, bunun için saha sorumlusuna başvurun.");
                 }
                 if (sureyeYakinVar)
                 {
@@ -327,7 +358,7 @@ public partial class AsistanServisi
             }
             else if (sira == 0 && a.Detay.BekleyenTalepNo != null)
             {
-                metin.Append($" (bekleyen talep {a.Detay.BekleyenTalepNo})");
+                metin.Append($" ({TalepYazisi(a)})");
             }
             else if (sira == 0 && s.KalanUsd == 0 && a.Satir.Durum == AracDurumu.Odendi)
             {
@@ -376,7 +407,7 @@ public partial class AsistanServisi
         bool tutarSorusu = ihtiyac.Senaryolar || IcerirMi(soru, "borç", "borc", "ücret", "öde", "tutar", "ne kadar",
             "kaç para", "para", "usd", "dolar", "fiyat");
 
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         List<SahadakiArac> sahadakiler = SahadakiAraclar(tuccar, simdi);
 
         // Tutar sorulduysa programın listesi ve toplamı yapay zekâdan önce gösterilir
@@ -408,7 +439,7 @@ public partial class AsistanServisi
         {
             return MudurVerisi(MudurOzetiGetir(kullanici), kurallarDahil: true);
         }
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         return TuccarVerisi(kullanici, SahadakiAraclar(kullanici, simdi), new VeriIhtiyaci(true, true, true), simdi);
     }
 
@@ -430,7 +461,7 @@ public partial class AsistanServisi
             metin.Append($", şu an ödenecek {Para(a.Detay.KalanUsd)}");
             if (a.Detay.BekleyenTalepNo != null)
             {
-                metin.Append($", bekleyen talep {a.Detay.BekleyenTalepNo}");
+                metin.Append($", {TalepYazisi(a)}");
             }
             if (s.Durum == AracDurumu.Odendi)
             {
@@ -491,7 +522,7 @@ public partial class AsistanServisi
     public MudurOzeti MudurOzetiGetir(Kullanici kullanici)
     {
         YetkiKontrolu.Dogrula(kullanici.Rol == KullaniciRolu.Mudur);
-        DateTime simdi = DateTime.Now;
+        DateTime simdi = _saat.Simdi;
         int uyariGunu = (int)_ayarServisi.Getir(AyarAnahtarlari.AsistanUyariGunu);
         int azami = _ucretServisi.AzamiSahaGunu();
 
@@ -637,7 +668,7 @@ public partial class AsistanServisi
     private string MudurVerisi(MudurOzeti ozet, bool kurallarDahil)
     {
         var metin = new StringBuilder();
-        metin.AppendLine($"Şu an: {Tarih(DateTime.Now)}");
+        metin.AppendLine($"Şu an: {Tarih(_saat.Simdi)}");
         metin.AppendLine("Kullanıcı: müdür. Aşağıdaki listeleri program hesapladı.");
         metin.AppendLine();
 
@@ -698,71 +729,118 @@ public partial class AsistanServisi
     // Rapor yorumu (Raporlar ekranı, sadece Müdür)
     // =====================================================================
 
-    /// <summary>Seçili aralığın tahsilat raporu için kısa Türkçe değerlendirme ister.</summary>
-    public Task<string> RaporuYorumlaAsync(Kullanici kullanici, DateTime baslangic, DateTime bitis,
+    /// <summary>
+    /// Seçili aralığın tahsilat raporu yorumu. Hazır sorular gibi çalışır: özeti (toplam, paylar, günlük ortalama,
+    /// en yüksek gün, önceki dönemle fark) program hesaplar; yapay zekâya sadece programın SAYISIZ notları gider ve
+    /// o 1-2 cümlelik yorum yazar. Yapay zekâ bir tutar veya yüzde yazarsa uyarı döner.
+    /// </summary>
+    public async Task<RaporYorumu> RaporuYorumlaAsync(Kullanici kullanici, DateTime baslangic, DateTime bitis,
         CancellationToken iptal = default)
     {
-        string veri = RaporVeriMetni(kullanici, baslangic, bitis);
+        AsistanIstegi istek = RaporYorumIstegi(kullanici, baslangic, bitis);
 
-        string talimat = TemelKurallar() +
-            "GÖREV: Aşağıdaki tahsilat raporu için müdüre 4-6 cümlelik kısa bir Türkçe değerlendirme yaz: " +
-            "genel durum, gemi ve araç tahsilatının payı, öne çıkan günler ve önceki dönemle karşılaştırma. " +
-            "Sayıları sadece VERİ'den al; yorum yap ama yeni sayı üretme. Liste yerine düz paragraf yaz.\n\n" +
-            "VERİ:\n" + veri;
-
-        return _istemci.CevapAlAsync(talimat, [new SohbetMesaji(true, "Bu raporu değerlendir.")], iptal);
+        var yorum = new StringBuilder();
+        await foreach (string parca in CevapAkisi(istek, iptal))
+        {
+            yorum.Append(parca);
+        }
+        string metin = yorum.ToString().Trim();
+        return new RaporYorumu(istek.ProgramMetni!, metin, TutarUyarisi(istek, metin));
     }
 
-    /// <summary>
-    /// Rapor yorumu için program hesapladığı sayılar: toplamlar, paylar, günlük ortalama, en yüksek gün,
-    /// tahsilat olmayan gün sayısı ve aynı uzunluktaki önceki dönemle karşılaştırma.
-    /// </summary>
-    public string RaporVeriMetni(Kullanici kullanici, DateTime baslangic, DateTime bitis)
+    /// <summary>Rapor yorumu için istek: program özeti (ekranda gösterilir) ve yapay zekâya giden sayısız notlar.</summary>
+    public AsistanIstegi RaporYorumIstegi(Kullanici kullanici, DateTime baslangic, DateTime bitis)
     {
         YetkiKontrolu.Dogrula(YetkiKontrolu.RaporuYorumlayabilir(kullanici.Rol));
 
         TahsilatRaporu rapor = _raporServisi.TahsilatRaporuGetir(kullanici, baslangic, bitis);
-        int gunSayisi = rapor.Gunler.Count;
 
+        // Aynı uzunlukta önceki dönem (örn. 23-29 Aralık için 16-22 Aralık)
+        int gunSayisi = Math.Max(1, rapor.Gunler.Count);
+        DateTime oncekiBitis = rapor.Baslangic.AddDays(-1);
+        TahsilatRaporu onceki = _raporServisi.TahsilatRaporuGetir(kullanici, oncekiBitis.AddDays(-(gunSayisi - 1)), oncekiBitis);
+
+        return KisaYorumIstegi(RaporOzetMetni(rapor, onceki), RaporNotlari(rapor, onceki), "liman müdürü");
+    }
+
+    // Program özeti: bütün sayılar burada, programın hesabı
+    private static string RaporOzetMetni(TahsilatRaporu rapor, TahsilatRaporu onceki)
+    {
+        int gunSayisi = rapor.Gunler.Count;
         var metin = new StringBuilder();
         metin.AppendLine($"Aralık: {Gun(rapor.Baslangic)} – {Gun(rapor.Bitis)} ({gunSayisi} gün)");
-        metin.AppendLine($"Toplam tahsilat: {Para(rapor.ToplamUsd)}");
-        metin.AppendLine($"Gemi (rıhtım) tahsilatı: {Para(rapor.GemiUsd)} ({Yuzde(rapor.GemiUsd, rapor.ToplamUsd)})");
-        metin.AppendLine($"Araç tahsilatı: {Para(rapor.AracUsd)} ({Yuzde(rapor.AracUsd, rapor.ToplamUsd)})");
-        metin.AppendLine($"Makbuz sayısı: {rapor.MakbuzSayisi}");
+        metin.AppendLine($"Toplam tahsilat: {Para(rapor.ToplamUsd)} ({rapor.MakbuzSayisi} makbuz)");
+        metin.AppendLine($"Gemi (rıhtım) payı: {Para(rapor.GemiUsd)} ({Yuzde(rapor.GemiUsd, rapor.ToplamUsd)})");
+        metin.AppendLine($"Araç payı: {Para(rapor.AracUsd)} ({Yuzde(rapor.AracUsd, rapor.ToplamUsd)})");
         metin.AppendLine($"Günlük ortalama: {Para(gunSayisi == 0 ? 0 : Math.Round(rapor.ToplamUsd / gunSayisi, 2))}");
-        metin.AppendLine($"Tahsilat olmayan gün sayısı: {rapor.Gunler.Count(g => g.ToplamUsd == 0)}");
+        metin.AppendLine($"Tahsilat olan gün: {rapor.Gunler.Count(g => g.ToplamUsd > 0)} / {gunSayisi}");
 
         GunlukTahsilat? enYuksek = rapor.Gunler.Where(g => g.ToplamUsd > 0).MaxBy(g => g.ToplamUsd);
-        if (enYuksek != null)
-        {
-            metin.AppendLine($"En yüksek gün: {Gun(enYuksek.Gun)}, {Para(enYuksek.ToplamUsd)} " +
-                             $"(gemi {Para(enYuksek.GemiUsd)}, araç {Para(enYuksek.AracUsd)})");
-        }
+        metin.AppendLine(enYuksek == null
+            ? "En yüksek gün: tahsilat yok"
+            : $"En yüksek gün: {Gun(enYuksek.Gun)}, {Para(enYuksek.ToplamUsd)} " +
+              $"(gemi {Para(enYuksek.GemiUsd)}, araç {Para(enYuksek.AracUsd)})");
 
-        // Aynı uzunlukta önceki dönem (örn. 1-27 Aralık için 4-30 Kasım)
-        DateTime oncekiBitis = rapor.Baslangic.AddDays(-1);
-        DateTime oncekiBaslangic = oncekiBitis.AddDays(-(gunSayisi - 1));
-        TahsilatRaporu onceki = _raporServisi.TahsilatRaporuGetir(kullanici, oncekiBaslangic, oncekiBitis);
-        metin.Append($"Önceki dönem ({Gun(onceki.Baslangic)} – {Gun(onceki.Bitis)}): toplam {Para(onceki.ToplamUsd)}, " +
-                     $"{onceki.MakbuzSayisi} makbuz");
+        decimal fark = rapor.ToplamUsd - onceki.ToplamUsd;
+        metin.Append($"Önceki dönem ({Gun(onceki.Baslangic)} – {Gun(onceki.Bitis)}): {Para(onceki.ToplamUsd)}, " +
+                     $"fark {(fark > 0 ? "+" : "")}{Para(fark)}");
         if (onceki.ToplamUsd > 0)
         {
-            decimal degisim = Math.Round((rapor.ToplamUsd - onceki.ToplamUsd) / onceki.ToplamUsd * 100, 1);
-            metin.Append($", değişim {(degisim > 0 ? "+" : "")}{degisim.ToString("0.0", Turkce)} %");
-        }
-        metin.AppendLine();
-
-        // Kısa aralıklarda gün gün döküm de verilir
-        if (gunSayisi <= 31)
-        {
-            metin.AppendLine("Günlük döküm (sadece tahsilat olan günler):");
-            foreach (GunlukTahsilat g in rapor.Gunler.Where(g => g.ToplamUsd > 0))
-            {
-                metin.AppendLine($"- {Gun(g.Gun)}: toplam {Para(g.ToplamUsd)} (gemi {Para(g.GemiUsd)}, araç {Para(g.AracUsd)})");
-            }
+            decimal degisim = Math.Round(fark / onceki.ToplamUsd * 100, 1);
+            metin.Append($" ({(degisim > 0 ? "+" : "")}%{degisim.ToString("0.0", Turkce)})");
         }
         return metin.ToString();
+    }
+
+    // Yapay zekâya giden notlar: hiç sayı yok, sadece programın vardığı sonuçlar
+    private static List<string> RaporNotlari(TahsilatRaporu rapor, TahsilatRaporu onceki)
+    {
+        var notlar = new List<string>();
+        if (rapor.ToplamUsd == 0)
+        {
+            notlar.Add("Bu aralıkta hiç tahsilat yapılmamış.");
+            notlar.Add(onceki.ToplamUsd > 0
+                ? "Önceki dönemde tahsilat vardı."
+                : "Önceki dönemde de tahsilat yoktu.");
+            return notlar;
+        }
+
+        notlar.Add(rapor.GemiUsd == 0 ? "Bu aralıkta sadece araç ücreti tahsil edilmiş."
+            : rapor.AracUsd == 0 ? "Bu aralıkta sadece gemilerin rıhtım ücreti tahsil edilmiş."
+            : rapor.GemiUsd > rapor.AracUsd ? "Tahsilatın çoğu gemilerin rıhtım ücretinden gelmiş."
+            : rapor.AracUsd > rapor.GemiUsd ? "Tahsilatın çoğu araç ücretlerinden gelmiş."
+            : "Gemi ve araç tahsilatı eşit.");
+
+        int gunSayisi = rapor.Gunler.Count;
+        int tahsilatGunu = rapor.Gunler.Count(g => g.ToplamUsd > 0);
+        if (gunSayisi > 1)
+        {
+            notlar.Add(tahsilatGunu == gunSayisi ? "Aralığın her gününde tahsilat yapılmış."
+                : tahsilatGunu * 2 <= gunSayisi ? "Tahsilat birkaç güne toplanmış; günlerin çoğunda tahsilat yok."
+                : "Günlerin çoğunda tahsilat yapılmış.");
+
+            decimal enYuksek = rapor.Gunler.Max(g => g.ToplamUsd);
+            if (tahsilatGunu > 1 && enYuksek * 2 > rapor.ToplamUsd)
+            {
+                notlar.Add("Tahsilatın yarıdan fazlası tek bir günde yapılmış.");
+            }
+        }
+
+        // Önceki döneme göre: %10'dan küçük değişim "aynı" sayılır
+        if (onceki.ToplamUsd == 0)
+        {
+            notlar.Add("Önceki dönemde tahsilat yoktu.");
+        }
+        else
+        {
+            decimal oran = (rapor.ToplamUsd - onceki.ToplamUsd) / onceki.ToplamUsd;
+            notlar.Add(oran >= 1m ? "Tahsilat önceki döneme göre çok arttı (iki katından fazla)."
+                : oran > 0.1m ? "Tahsilat önceki döneme göre arttı."
+                : oran < -0.5m ? "Tahsilat önceki döneme göre çok azaldı (yarısından az)."
+                : oran < -0.1m ? "Tahsilat önceki döneme göre azaldı."
+                : "Tahsilat önceki dönemle hemen hemen aynı.");
+        }
+        return notlar;
     }
 
     // =====================================================================
