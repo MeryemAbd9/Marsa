@@ -1,6 +1,7 @@
 using System.Globalization;
 using Marsa.Arayuz.Kontroller;
 using Marsa.IsMantigi;
+using Marsa.IsMantigi.Guvenlik;
 using Marsa.IsMantigi.Servisler;
 using Marsa.VeriErisim.Enumlar;
 using Marsa.VeriErisim.Varliklar;
@@ -10,7 +11,8 @@ namespace Marsa.Arayuz.DxEkranlar;
 /// <summary>
 /// "Ayarlar" sayfası (sadece Müdür): Kullanıcılar, Tüccarlar, Acenteler ve Tarifeler sekmeleri.
 /// Kullanıcılar: kayıt başvuruları ve şifre talepleri en üstte; ekleme, onay, aktif/pasif, şifre sıfırlama.
-/// Tüccarlar ve acenteler: listeleme, ekleme, düzenleme. Tarifeler: sadece okunur. Hiçbir kayıt silinmez.
+/// Tüccarlar ve acenteler: listeleme, ekleme, düzenleme ve silme (sadece hiçbir kayda bağlı değilse; kuralı
+/// TanimServisi kontrol eder). Tarifeler: sadece okunur. Kullanıcılar silinmez, pasif yapılır.
 /// </summary>
 public class AyarlarSayfasi : Panel
 {
@@ -234,6 +236,7 @@ public class AyarlarSayfasi : Panel
         _tuccarFormu.AlanEkle("Telefon", _txtTuccarTelefon);
         _tuccarFormu.AlanEkle("Vergi / Kimlik No", _txtTuccarVergi);
         _tuccarFormu.KaydetIstendi += (s, e) => TuccarKaydet();
+        _tuccarFormu.SilIstendi += (s, e) => TuccarSil();
         _tuccarFormu.IkinciDugmeIstendi += (s, e) =>
         {
             // Düzenlerken "+ Yeni", yeni kayıtta "Vazgeç" (seçili tüccara döner)
@@ -253,6 +256,7 @@ public class AyarlarSayfasi : Panel
         _acenteFormu.AlanEkle("Acente adı", _txtAcenteAd);
         _acenteFormu.AlanEkle("Telefon", _txtAcenteTelefon);
         _acenteFormu.KaydetIstendi += (s, e) => AcenteKaydet();
+        _acenteFormu.SilIstendi += (s, e) => AcenteSil();
         _acenteFormu.IkinciDugmeIstendi += (s, e) =>
         {
             if (_duzenlenenAcenteId == null)
@@ -518,6 +522,7 @@ public class AyarlarSayfasi : Panel
             : $"{t.AracSayisi} araç · {t.HesapSayisi} hesap";
         _tuccarFormu.IkinciDugmeYazisi = t == null ? "Vazgeç" : "+ Yeni";
         _tuccarFormu.KaydetYazisi = t == null ? "Ekle" : "Kaydet";
+        _tuccarFormu.SilGorunur = t != null && YetkiKontrolu.TanimSilebilir(_kullanici.Rol);
         _txtTuccarAd.Text = t?.AdSoyad ?? "";
         _txtTuccarTelefon.Text = t?.Telefon ?? "";
         _txtTuccarVergi.Text = t?.VergiKimlikNo ?? "";
@@ -551,6 +556,31 @@ public class AyarlarSayfasi : Panel
         }
     }
 
+    // Seçili tüccarı siler: önce onay sorulur; bağlı kaydı varsa servis anlaşılır mesajla durdurur
+    private void TuccarSil()
+    {
+        TuccarSatiri? t = _tuccarlar.FirstOrDefault(x => x.Id == _duzenlenenTuccarId);
+        if (t == null)
+        {
+            return;
+        }
+        try
+        {
+            if (!EminMisiniz($"\"{t.AdSoyad}\" tüccarı silinsin mi?"))
+            {
+                return;
+            }
+            _servisler.TanimServisi.TuccarSil(_kullanici, t.Id);
+            TuccarlariYenile(null);
+            TuccarFormunuDoldur(_tuccarListesi.SeciliId);
+            _tuccarFormu.MesajGoster($"\"{t.AdSoyad}\" silindi.", MesajTuru.Basari);
+        }
+        catch (Exception ex)
+        {
+            _tuccarFormu.MesajGoster(ex.Message);
+        }
+    }
+
     // ---------- Acenteler ----------
 
     private void AcenteleriYenile(int? secilecekId)
@@ -568,6 +598,7 @@ public class AyarlarSayfasi : Panel
         _acenteFormu.Aciklama = a == null ? "" : $"{a.GemiSayisi} gemi";
         _acenteFormu.IkinciDugmeYazisi = a == null ? "Vazgeç" : "+ Yeni";
         _acenteFormu.KaydetYazisi = a == null ? "Ekle" : "Kaydet";
+        _acenteFormu.SilGorunur = a != null && YetkiKontrolu.TanimSilebilir(_kullanici.Rol);
         _txtAcenteAd.Text = a?.Ad ?? "";
         _txtAcenteTelefon.Text = a?.Telefon ?? "";
         _acenteFormu.MesajGoster(null);
@@ -599,6 +630,35 @@ public class AyarlarSayfasi : Panel
             _acenteFormu.MesajGoster(ex.Message);
         }
     }
+
+    private void AcenteSil()
+    {
+        AcenteSatiri? a = _acenteler.FirstOrDefault(x => x.Id == _duzenlenenAcenteId);
+        if (a == null)
+        {
+            return;
+        }
+        try
+        {
+            if (!EminMisiniz($"\"{a.Ad}\" acentesi silinsin mi?"))
+            {
+                return;
+            }
+            _servisler.TanimServisi.AcenteSil(_kullanici, a.Id);
+            AcenteleriYenile(null);
+            AcenteFormunuDoldur(_acenteListesi.SeciliId);
+            _acenteFormu.MesajGoster($"\"{a.Ad}\" silindi.", MesajTuru.Basari);
+        }
+        catch (Exception ex)
+        {
+            _acenteFormu.MesajGoster(ex.Message);
+        }
+    }
+
+    // Silmeden önce onay: varsayılan düğme "Hayır" (yanlışlıkla Enter'a basılırsa silinmez)
+    private bool EminMisiniz(string soru) =>
+        MessageBox.Show(FindForm(), soru + "\nEmin misiniz? Bu işlem geri alınamaz.", "Marsa", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
     // ---------- Tarife yazıları ----------
 

@@ -44,6 +44,7 @@ Marsa.Testler     → xUnit testleri. Marsa.IsMantigi'ye referans verir.
   - Uygulama açılışta `ServisKurulumu.VeritabaniniHazirla()` ile migration'ları kendisi uygular (veritabanı yoksa oluşturur).
 - Migration için `MarsaDbContextFactory` (IDesignTimeDbContextFactory) kullanılır.
 - Tüm ilişkilerde silme davranışı **Restrict** (finansal kayıt silinmez; pasif yapılır veya iptal edilir).
+  - **İstisna (öğrenci kararı):** Ayarlar'da Tüccar ve Acente "Sil" ile gerçekten silinebilir; sadece Müdür (`YetkiKontrolu.TanimSilebilir`), "Emin misiniz?" onayıyla. Acentenin gemisi (veya talebi), tüccarın aracı, kullanıcı hesabı veya ödeme talebi varsa silinmez; kontrol `TanimServisi` içinde, `Repository<T>.Sil` ile. Başka hiçbir kayıt silinmez.
 - Benzersiz alanlar: `Arac.SasiNo`, `Kullanici.KullaniciAdi`, `Ayar.Anahtar`, `Rihtim.Numara`, `OdemeTalebi.TalepNo`, `Makbuz.MakbuzNo`.
 - decimal hassasiyeti (18,4).
 - Şifreler PBKDF2-SHA256 + tuz (salt), 100.000 tekrar ile hash'lenir (`SifreHasher`). Şifre asla düz saklanmaz.

@@ -75,7 +75,7 @@ public class SaatliOrtam
         MakbuzServisi = new MakbuzServisi(Makbuzlar, Talepler, Araclar, UcretServisi, saat);
         AracServisi = new AracServisi(Araclar, Gemiler, Tuccarlar, UcretServisi, TalepServisi, saat);
         GemiServisi = new GemiServisi(Gemiler, Rihtimlar, Acenteler, TalepServisi, saat);
-        TanimServisi = new TanimServisi(Tuccarlar, Acenteler);
+        TanimServisi = new TanimServisi(Tuccarlar, Acenteler, Gemiler, Araclar, Kullanicilar, Talepler);
         KullaniciServisi = new KullaniciServisi(Kullanicilar, Tuccarlar);
         KayitServisi = new KayitServisi(Kullanicilar, Tuccarlar);
         TahsilatServisi = new TahsilatServisi(Talepler, Makbuzlar, Araclar, Gemiler, Tuccarlar, Acenteler,

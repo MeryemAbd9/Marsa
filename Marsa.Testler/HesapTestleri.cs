@@ -402,10 +402,15 @@ public class HesapTestleri
 
     // ---------- Vergi / Kimlik No: tüccar formları ----------
 
+    // Tanım servisi: tüccarlar ve kullanıcılar bu sınıfın depoları, diğerleri boş
+    private TanimServisi Tanim(SahteRepository<Acente>? acenteler = null) =>
+        new(_tuccarlar, acenteler ?? new SahteRepository<Acente>(), new SahteRepository<Gemi>(),
+            new SahteRepository<Arac>(), _kullanicilar, new SahteRepository<OdemeTalebi>());
+
     [Fact]
     public void TuccarEkle_VergiNoIstegeBagli_DoluysaBenzersiz()
     {
-        var tanim = new TanimServisi(_tuccarlar, new SahteRepository<Acente>());
+        var tanim = Tanim();
 
         Assert.Null(tanim.TuccarEkle(_mudur, "Vergisiz", null).VergiKimlikNo);
         Assert.Null(tanim.TuccarEkle(_mudur, "Vergisiz 2", null, "  ").VergiKimlikNo);
@@ -418,7 +423,7 @@ public class HesapTestleri
     [Fact]
     public void TuccarDuzelt_HataOlursaKayitDegismez()
     {
-        var tanim = new TanimServisi(_tuccarlar, new SahteRepository<Acente>());
+        var tanim = Tanim();
         Tuccar a = tanim.TuccarEkle(_mudur, "A", "1", "11111");
         Tuccar b = tanim.TuccarEkle(_mudur, "B", "2", "22222");
 
@@ -436,7 +441,7 @@ public class HesapTestleri
     public void AcenteDuzelt_Calisir_YetkisizDuzeltemez()
     {
         var acenteler = new SahteRepository<Acente>();
-        var tanim = new TanimServisi(_tuccarlar, acenteler);
+        var tanim = Tanim(acenteler);
         Acente acente = tanim.AcenteEkle(_mudur, "Örnek Acente", null);
 
         tanim.AcenteDuzelt(_mudur, acente.Id, " Yeni Ad ", " 555 ");

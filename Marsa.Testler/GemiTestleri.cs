@@ -145,7 +145,8 @@ public class GemiTestleri
         Gemi gemi = _ortam.BosaltmasiBitenGemi(TimeSpan.FromHours(1));
         OdemeTalebi talep = _ortam.TalepServisi.GemiIcinOlustur(Mudur, gemi.Id);
         var kullanici = new Kullanici { Rol = rol };
-        var tanimlar = new TanimServisi(new SahteRepository<Tuccar>(), _ortam.Acenteler);
+        var tanimlar = new TanimServisi(new SahteRepository<Tuccar>(), _ortam.Acenteler, _ortam.Gemiler,
+            new SahteRepository<Arac>(), new SahteRepository<Kullanici>(), _ortam.Talepler);
 
         Izin(gorur, () => Servis.GemileriGetir(kullanici));
         Izin(gorur, () => Servis.DetayGetir(kullanici, gemi.Id));

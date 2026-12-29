@@ -59,6 +59,10 @@ public static class YetkiKontrolu
     public static bool AyarlariYonetebilir(KullaniciRolu rol) =>
         rol is KullaniciRolu.Mudur;
 
+    /// <summary>Tüccar ve acente kaydını tamamen silmek (sadece hiçbir kayda bağlı değilse).</summary>
+    public static bool TanimSilebilir(KullaniciRolu rol) =>
+        rol is KullaniciRolu.Mudur;
+
     /// <summary>İzin yoksa işlemi durdurur.</summary>
     public static void Dogrula(bool izinliMi)
     {

@@ -67,7 +67,7 @@ public class ServisKurulumu
         MakbuzServisi = new MakbuzServisi(makbuzlar, talepler, araclar, UcretServisi, saat);
         AracServisi = new AracServisi(araclar, gemiler, tuccarlar, UcretServisi, OdemeTalebiServisi, saat);
         GemiServisi = new GemiServisi(gemiler, rihtimlar, acenteler, OdemeTalebiServisi, saat);
-        TanimServisi = new TanimServisi(tuccarlar, acenteler);
+        TanimServisi = new TanimServisi(tuccarlar, acenteler, gemiler, araclar, kullanicilar, talepler);
         KullaniciServisi = new KullaniciServisi(kullanicilar, tuccarlar);
         GirisServisi = new GirisServisi(kullanicilar);
         KayitServisi = new KayitServisi(kullanicilar, tuccarlar);

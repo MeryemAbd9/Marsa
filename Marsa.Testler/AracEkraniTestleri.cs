@@ -348,7 +348,8 @@ public class AracEkraniTestleri
     [InlineData(KullaniciRolu.Tuccar, false)]
     public void TuccarEkle_SadeceAracKaydiYapabilenEkler(KullaniciRolu rol, bool ekler)
     {
-        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler);
+        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler, _ortam.Gemiler, _ortam.Araclar,
+            _ortam.Kullanicilar, _ortam.Talepler);
 
         if (ekler)
         {
@@ -372,7 +373,8 @@ public class AracEkraniTestleri
     [InlineData(KullaniciRolu.Tuccar, false)]
     public void TuccarGuncelle_SadeceAracKaydiYapabilenGunceller(KullaniciRolu rol, bool gunceller)
     {
-        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler);
+        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler, _ortam.Gemiler, _ortam.Araclar,
+            _ortam.Kullanicilar, _ortam.Talepler);
         Tuccar tuccar = _ortam.Tuccarlar.IdIleGetir(1)!;
         tuccar.Telefon = "111 111 11 11";
 
@@ -389,7 +391,8 @@ public class AracEkraniTestleri
     [Fact]
     public void TuccarGuncelle_BosAdReddedilir()
     {
-        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler);
+        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler, _ortam.Gemiler, _ortam.Araclar,
+            _ortam.Kullanicilar, _ortam.Talepler);
         var tuccar = new Tuccar { Id = 1, AdSoyad = " " };
 
         Assert.Throws<ArgumentException>(() => tanimlar.TuccarGuncelle(_ortam.Mudur, tuccar));
@@ -398,7 +401,8 @@ public class AracEkraniTestleri
     [Fact]
     public void TuccarEkle_BosAdReddedilir()
     {
-        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler);
+        var tanimlar = new TanimServisi(_ortam.Tuccarlar, _ortam.Acenteler, _ortam.Gemiler, _ortam.Araclar,
+            _ortam.Kullanicilar, _ortam.Talepler);
 
         Assert.Throws<ArgumentException>(() => tanimlar.TuccarEkle(_ortam.Mudur, "  ", null));
     }

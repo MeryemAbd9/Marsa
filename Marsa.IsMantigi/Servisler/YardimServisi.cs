@@ -78,7 +78,8 @@ public class YardimServisi
                 "Kullanıcılar, kayıt başvuruları, şifre talepleri, tüccarlar, acenteler ve tarifeler.",
                 ["Kullanıcılar: onay bekleyen başvurular ve şifre talepleri listenin en üstündedir; seçip onaylayın veya reddedin.",
                  "Yeni kullanıcıda ve şifre sıfırlamada şifreyi program üretir ve bir kez gösterir; kullanıcı ilk girişte kendi şifresini belirler.",
-                 "Tüccarlar ve Acenteler: listeden seçip düzenleyin veya \"+ Yeni\" ile ekleyin. Hiçbir kayıt silinmez.",
+                 "Tüccarlar ve Acenteler: listeden seçip düzenleyin veya \"+ Yeni\" ile ekleyin. \"Sil\" sadece hiçbir " +
+                 "kayda bağlı olmayan tüccar ve acenteyi siler (gemisi, aracı, hesabı veya talebi olan silinmez).",
                  "Tarifeler bu ekranda sadece okunur."]),
 
             MenuSayfasi.Yardim => new(sayfa, "Yardım",

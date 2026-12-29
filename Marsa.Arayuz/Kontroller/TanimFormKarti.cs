@@ -4,8 +4,8 @@ namespace Marsa.Arayuz.Kontroller;
 
 /// <summary>
 /// Ayarlar ekranının sağındaki basit form kartı: başlık, alt alta alanlar (etiket + kutu), mesaj kutusu ve
-/// altta iki düğme. Tüccar, acente ve yeni kullanıcı formları bu kartı kullanır; kuralları servisler kontrol eder.
-/// Alanlar kendi içinde kayar; mesaj kutusu ve düğmeler altta sabit durur.
+/// altta iki düğme (istenirse solda üçüncü olarak kırmızı "Sil" düğmesi). Tüccar, acente ve yeni kullanıcı formları
+/// bu kartı kullanır; kuralları servisler kontrol eder. Alanlar kendi içinde kayar; mesaj kutusu ve düğmeler altta sabit durur.
 /// </summary>
 public class TanimFormKarti : YuvarlakPanel
 {
@@ -18,12 +18,17 @@ public class TanimFormKarti : YuvarlakPanel
     private readonly MesajKutusu _mesaj = new() { Visible = false };
     private readonly YuvarlakButon _btnKaydet = new();
     private readonly YuvarlakButon _btnIkinci = new();
+    private readonly YuvarlakButon _btnSil = new();
+    private bool _silGorunur;    // Visible, sayfa gizliyken hep false okunduğu için ayrıca tutulur
 
     /// <summary>"Kaydet" düğmesine basılınca.</summary>
     public event EventHandler? KaydetIstendi;
 
     /// <summary>Soldaki düğmeye ("+ Yeni" veya "Vazgeç") basılınca.</summary>
     public event EventHandler? IkinciDugmeIstendi;
+
+    /// <summary>"Sil" düğmesine basılınca (düğme sadece SilGorunur true iken görünür).</summary>
+    public event EventHandler? SilIstendi;
 
     public TanimFormKarti()
     {
@@ -38,6 +43,9 @@ public class TanimFormKarti : YuvarlakPanel
 
         DugmeHazirla(_btnIkinci, "+ Yeni", Tema.IcZemin, Tema.IcZemin, (s, e) => IkinciDugmeIstendi?.Invoke(this, EventArgs.Empty));
         DugmeHazirla(_btnKaydet, "Kaydet", Tema.VurguKoyu, Tema.VurguKoyu, (s, e) => KaydetIstendi?.Invoke(this, EventArgs.Empty));
+        DugmeHazirla(_btnSil, "Sil", Tema.TehlikeZemini, Tema.TehlikeZemini, (s, e) => SilIstendi?.Invoke(this, EventArgs.Empty));
+        _btnSil.ForeColor = Tema.Hata;
+        _btnSil.Visible = false;
         Controls.Add(_mesaj);
 
         _kaydirma.Icerik.Layout += (s, e) => Yerlesim(_kaydirma.Icerik.Width, uygula: true);
@@ -77,6 +85,19 @@ public class TanimFormKarti : YuvarlakPanel
     {
         get => _btnIkinci.Text;
         set { _btnIkinci.Text = value; _btnIkinci.Invalidate(); }
+    }
+
+    /// <summary>Kırmızı "Sil" düğmesi görünsün mü (örn. sadece var olan kayıt düzenlenirken).</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool SilGorunur
+    {
+        get => _silGorunur;
+        set
+        {
+            _silGorunur = value;
+            _btnSil.Visible = value;
+            PerformLayout();
+        }
     }
 
     /// <summary>Alan ekler (etiket + kutu). Kutu metin kutusu veya açılır liste olabilir; Enter "Kaydet" yapar.</summary>
@@ -176,9 +197,20 @@ public class TanimFormKarti : YuvarlakPanel
         int x = S(16);
         int genislik = Width - 2 * x;
         int y = Height - S(14) - S(40);
-        int yarim = (genislik - S(8)) / 2;
-        _btnIkinci.SetBounds(x, y, yarim, S(40));
-        _btnKaydet.SetBounds(x + genislik - yarim, y, yarim, S(40));
+        if (_silGorunur)
+        {
+            // Üç düğme yan yana: Sil | + Yeni | Kaydet
+            int ucte = (genislik - 2 * S(8)) / 3;
+            _btnSil.SetBounds(x, y, ucte, S(40));
+            _btnIkinci.SetBounds(x + ucte + S(8), y, ucte, S(40));
+            _btnKaydet.SetBounds(x + genislik - ucte, y, ucte, S(40));
+        }
+        else
+        {
+            int yarim = (genislik - S(8)) / 2;
+            _btnIkinci.SetBounds(x, y, yarim, S(40));
+            _btnKaydet.SetBounds(x + genislik - yarim, y, yarim, S(40));
+        }
 
         // Visible, sayfa gizliyken hep false okunduğu için yazıya bakılır
         if (_mesaj.Text.Length > 0)
